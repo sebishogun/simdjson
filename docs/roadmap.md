@@ -147,10 +147,11 @@ rebuilt.
 
 ## API and release maturity
 
-- **Status.** Pre-1.0. Latest local tag v0.6.0; latest published GitHub release
-  v0.2.0; API remains pre-1.0 (README Status). The branch this roadmap sits on
-  is `docs/v120-documentation`; release facts are kept current only in the
-  README Status section, which is the single place they may be stated.
+- **Status (snapshot, verified 2026-08-13).** Pre-1.0. Latest local tag v0.6.0;
+  latest published GitHub release v0.2.0; API remains pre-1.0. README Status is
+  the canonical current status — this roadmap's release facts are a dated
+  snapshot and defer to it for current truth. The branch this roadmap sits on
+  is `docs/v120-documentation`.
 - **Release gates.** `make verify` (minus the known nested-module blocker,
   see verification.md), `make bench-check` on an idle machine, `make test-cross`
   for arm64/s390x/ppc64le, and `make fuzz` — "both of which are a maintainer

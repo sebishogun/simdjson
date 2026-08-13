@@ -23,8 +23,13 @@ for how the contracts are held.
 - `strictSkip`, `useNumber`, `disallowUnknown`, `savedErr`, `depth`, `brAt`,
   `noWS`/`wsw`, `errBase`, `keyPos` (simdjson.go:125-224).
 
-`Value` is five words — `d *Doc`, `kind Kind`, `start`, `end` (simdjson.go:305-310).
+`Value` is four fields — `d *Doc`, `kind Kind`, `start`, `end` (simdjson.go:305-310).
 It is a cursor into the index, not an owner of anything.
+
+(Known doc defect, noted without editing source: two comments in
+simdjson.go:746 and 955 still say the `Value` the descent builds is "five
+words"; the struct is four fields / four machine words, and those comments
+predate this correction. They are a source-side staleness, not a contract.)
 
 `Kind` (simdjson.go:84-94): `Invalid`, `Null`, `Bool`, `Number`, `String`,
 `Array`, `Object`.

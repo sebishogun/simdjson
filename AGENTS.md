@@ -25,11 +25,15 @@ supplied by `github.com/sebishogun/simd`; this package is pure Go.
 - Benchmark claims are amd64-only; the other five architectures (arm64,
   riscv64, s390x, ppc64le, loong64) are build targets.
 
-## Current status (verify before restating)
+## Current status
+
+README Status is the canonical current status — the README is the shipped
+technical front page and the only place that states tag/release facts as
+current truth. Dated, attributed snapshots elsewhere may restate them, but
+must say when they were verified and defer to the README. This file's values
+are such a snapshot (verified 2026-08-13):
 
 - Latest local tag: v0.6.0. Latest published GitHub release: v0.2.0.
-- The README Status section is the only place allowed to state tag/release
-  facts; the README is the shipped technical front page.
 - Roadmap items are not shipped code. Nothing in docs/roadmap.md or
   docs/plans/ may be described as existing until it is merged and tests pass.
 

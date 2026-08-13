@@ -19,9 +19,12 @@ Git and GitHub facts (verified 2026-08-13):
   `v0.2.0` is the latest (the repo is `github.com/sebishogun/simdjson`).
 - **Branch**: `docs/v120-documentation`, tip `827568a` ("docs: refresh
   simdjson guide"). Local-tag and published-release state are deliberately
-  different, and the README Status section is the single place allowed to
-  state them: "The latest local tag is **v0.6.0**, while the latest published
-  GitHub release is **v0.2.0**. The API remains pre-1.0." (README Status).
+  different. README Status is the canonical current status; this record's
+  snapshot (verified 2026-08-13) restates the facts as they were then and
+  defers to the README for current truth — the README Status section is the
+  only place that may state them as current: "The latest local tag is
+  **v0.6.0**, while the latest published GitHub release is **v0.2.0**. The
+  API remains pre-1.0." (README Status).
 - **Module floor**: root `go 1.26.5`, `simd v1.20.0` (go.mod).
 
 Nothing in this design record changes those facts; release work is a gated
@@ -135,8 +138,9 @@ path by differential (parallel_index.go:13-15). The design is read in
 
 ## Release and version decisions
 
-- Pre-1.0; local tags advance ahead of published releases; the README Status
-  section is the only place allowed to state either (README Status).
+- Pre-1.0; local tags advance ahead of published releases; README Status is
+  the canonical current status, and any other doc may restate tag/release
+  facts only as a dated snapshot that defers to it (README Status).
 - Release gates: `make verify` (with the nested-module blocker documented in
   verification.md), `make bench-check`/`bench-agree` on an idle machine,
   `make test-cross`, `make fuzz` — a maintainer's manual lane, per ci.yml's

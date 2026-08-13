@@ -17,10 +17,11 @@ on small documents, indented output — the README names the leaders and
 Benchmark claims are amd64-only; arm64, riscv64, s390x, ppc64le and loong64
 are build targets.
 
-**Status.** Latest local tag v0.6.0; latest published GitHub release v0.2.0;
-API pre-1.0. The README Status section is the only place allowed to state
-tag/release facts. Roadmap items are not shipped code — never describe them
-as existing.
+**Status.** README Status is the canonical current status; tag/release facts
+may be restated elsewhere only as dated, attributed snapshots that defer to
+it. This file's values are such a snapshot (verified 2026-08-13): latest local
+tag v0.6.0; latest published GitHub release v0.2.0; API pre-1.0. Roadmap
+items are not shipped code — never describe them as existing.
 
 ## Reading order
 

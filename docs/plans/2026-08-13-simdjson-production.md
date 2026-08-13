@@ -33,7 +33,15 @@
 - Modify: `docs/lld/index-and-validation.md`, `docs/roadmap.md` (status line)
 
 **Step 1: Write the failing cap tests first.**
-Extend the env-gated huge tests (`huge_test.go` pattern, `-huge` flag) so a >2 GiB document is exercised when the env var is set: `Parse` must return the existing error above the cap today, and must succeed once the chunk base lands. Run under the current code to see the boundary behaviour recorded.
+Extend the root `huge_test.go` tests, which are gated on the `SIMDJSON_HUGE`
+environment variable and skipped by default (`t.Skip("set SIMDJSON_HUGE=1; ...")`,
+huge_test.go:29-30) — not a flag. Add the >2 GiB case so it is exercised when
+the env var is set: `Parse` must return the existing error above the cap
+today, and must succeed once the chunk base lands. Run with
+`SIMDJSON_HUGE=1` under the current code to see the boundary behaviour
+recorded. (The `-huge`/`-huge-bytes` flags belong to the bench module's
+`TestHuge*` tests — bench/huge_test.go:205, 243 — and are a different lane;
+do not conflate the two gating mechanisms.)
 
 **Step 2: Measure the unchanged path.**
 Before any code: bench-check green on the current build (control), and `Scan`/`Parse` at 2.1 GiB against the `Decoder` alternative on the same bytes — the number the chunk base has to beat or match (competition.md:360-364).
@@ -76,7 +84,7 @@ If the walker wins: ship behind the new name with the differential green and the
 - Modify: `stream_prefetch.go`, `stream.go` (if the guard moves), `stream_test.go`, `window_test.go`
 - Modify: `docs/lld/streaming-and-parallelism.md`, `docs/roadmap.md`
 
-**Step 1: Measure the in-container index share first.** Profile a 64 MB one-array stream (`TestHuge`-style, `-huge`) and price stage one per element-batch; if it is inside the noise floor, record that in wrong.md and stop — the top-level prefetch's 1,450 → 1,974 MB/s (parallelism.md:147-157) does not transfer automatically.
+**Step 1: Measure the in-container index share first.** Profile a 64 MB one-array stream (the bench module's huge-array shape, `TestHugeSingleArray` behind the `-huge` flag — bench/huge_test.go:243; at root-module scale the ordinary streaming benchmarks) and price stage one per element-batch; if it is inside the noise floor, record that in wrong.md and stop — the top-level prefetch's 1,450 → 1,974 MB/s (parallelism.md:147-157) does not transfer automatically.
 
 **Step 2: Tests first.** The serial-state contract is the gate: element *k* decodes from element *k−1*'s destination state (stream_parallel.go:17-22). The existing stream tests plus the Token-then-Decode interleavings (wrong.md "Two green fuzzers") must pass unchanged; add a test where the batch boundary lands inside a container at every window size (window_test.go pattern).
 

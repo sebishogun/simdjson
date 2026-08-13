@@ -128,7 +128,7 @@ explaining why each piece exists (simdjson.go:1031-1063).
 What the descent checks, beyond balanced brackets (which the index already
 guarantees): a non-string key, a missing colon, a trailing comma, `{"a"}` —
 all rejected because "an index-only parse accepts" them (simdjson.go:931-937).
-Numbers are grammar-checked in one pass (`number`, simdjson.go:497-619) with a
+Numbers are grammar-checked in one pass (`number`, simdjson.go:512-619) with a
 SWAR digit-run for the fraction (simdjson.go:562-604); a leading zero admits no
 more digits, which is what rejects `01` (simdjson.go:546-548). Trailing junk
 after a number is rejected by the caller expecting a comma or closer
