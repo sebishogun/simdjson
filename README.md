@@ -35,6 +35,34 @@ doc.Get("items").ForEach(func(v simdjson.Value) bool {
 })
 ```
 
+## Documentation
+
+This page is the shipped technical front page. The deeper record:
+
+- [docs/architecture.md](docs/architecture.md) — module boundaries, the
+  two-stage pipeline, ownership, document map.
+- [docs/lld/index-and-validation.md](docs/lld/index-and-validation.md) —
+  Parse/Scan/Valid/GetPath contracts, the index representation, the 2 GiB
+  limit, error semantics.
+- [docs/lld/value-and-ownership.md](docs/lld/value-and-ownership.md) — the
+  Value surface, borrowed vs owned results, lifetimes, concurrency.
+- [docs/lld/streaming-and-parallelism.md](docs/lld/streaming-and-parallelism.md)
+  — Decoder/Encoder/ForEachLine contracts, batching, prefetch, the serial
+  Decode state rule.
+- [docs/lld/marshal-and-codegen.md](docs/lld/marshal-and-codegen.md) —
+  Marshal family, Options, compatibility, RegisterEncoder, structgen.
+- [docs/roadmap.md](docs/roadmap.md) — only still-open, source-backed
+  opportunities; measurement-first, nothing promised.
+- [docs/verification.md](docs/verification.md) — the exact gates, the 8.3 %
+  noise floor, and the one known `make verify` blocker.
+- [docs/competition.md](docs/competition.md), [docs/cpp-baseline.md](docs/cpp-baseline.md),
+  [docs/parallelism.md](docs/parallelism.md), [docs/lazy-paths.md](docs/lazy-paths.md)
+  — canonical analysis of the field.
+- [docs/wrong.md](docs/wrong.md) — append-only record of measured failures.
+- [docs/bench/](docs/bench/) and [docs/figures/](docs/figures/) — the
+  snapshot and the charts drawn from it; [testdata/bench/README.md](testdata/bench/README.md)
+  is the gate's methodology.
+
 ## API
 
 ### Parsing and navigation
