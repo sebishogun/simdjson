@@ -304,7 +304,9 @@ func (e *encodeState) encodeRestSerial(rv reflect.Value, lo, n int) error {
 	sub := reflect.New(rv.Type()).Elem()
 	sub.Set(rv.Slice(lo, n))
 	mark := len(e.buf)
-	if err := encoderFor(rv.Type())(e, ptrOf(sub), sub); err != nil {
+	// false: this is a copy of a slice header made for the worker, and the
+	// top-level value it stands in for was not addressable either.
+	if err := encoderFor(rv.Type(), false)(e, ptrOf(sub), sub); err != nil {
 		return err
 	}
 	inner := e.buf[mark:]

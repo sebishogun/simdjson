@@ -156,7 +156,7 @@ func (e *encodeState) encoderForCached(t reflect.Type) encodeFn {
 	if e.lastTyp == t {
 		return e.lastFn
 	}
-	f := encoderFor(t)
+	f := encoderFor(t, false)
 	e.lastTyp, e.lastFn = t, f
 	return f
 }
@@ -169,7 +169,7 @@ func (e *encodeState) addressable(rv reflect.Value) unsafe.Pointer {
 		return unsafe.Pointer(rv.UnsafeAddr())
 	}
 	if t := rv.Type(); e.addrTyp != t {
-		e.addrVal, e.addrTyp, e.addrFn = reflect.New(t).Elem(), t, encoderFor(t)
+		e.addrVal, e.addrTyp, e.addrFn = reflect.New(t).Elem(), t, encoderFor(t, false)
 	}
 	e.addrVal.Set(rv)
 	return unsafe.Pointer(e.addrVal.UnsafeAddr())
@@ -210,7 +210,9 @@ func (e *encodeState) marshal(v any) error {
 	if e.addrFn != nil && e.addrTyp == rv.Type() {
 		return e.addrFn(e, p, rv)
 	}
-	return encoderFor(rv.Type())(e, p, rv)
+	// false: the scratch copy above has an address, but the value the caller
+	// handed to Marshal does not, and the language decides by the latter.
+	return encoderFor(rv.Type(), false)(e, p, rv)
 }
 
 // encodeFn writes one value.
@@ -249,8 +251,22 @@ func (w *encWaiter) wait(e *encodeState, p unsafe.Pointer, rv reflect.Value) err
 	return w.fn(e, p, rv)
 }
 
-func encoderFor(t reflect.Type) encodeFn {
-	if f, ok := encoderCache.Load(t); ok {
+// encKey is the compile key. The same type needs two encoders -- one for
+// positions where a pointer-receiver marshaler is reachable and one for
+// positions where the language says it is not -- so addressability is part of
+// the key rather than a runtime check on every value.
+type encKey struct {
+	t    reflect.Type
+	addr bool
+}
+
+// encoderFor returns the encoder for t in a position whose addressability is
+// addr. Slice elements and the target of a pointer are addressable; map
+// values, values inside an interface, and anything reached through a
+// non-addressable value are not.
+func encoderFor(t reflect.Type, addr bool) encodeFn {
+	k := encKey{t, addr}
+	if f, ok := encoderCache.Load(k); ok {
 		switch v := f.(type) {
 		case encodeFn:
 			return v
@@ -259,7 +275,7 @@ func encoderFor(t reflect.Type) encodeFn {
 		}
 	}
 	w := &encWaiter{ready: make(chan struct{})}
-	if prev, loaded := encoderCache.LoadOrStore(t, w); loaded {
+	if prev, loaded := encoderCache.LoadOrStore(k, w); loaded {
 		// Someone else got here first; use whatever they published.
 		switch v := prev.(type) {
 		case encodeFn:
@@ -268,10 +284,10 @@ func encoderFor(t reflect.Type) encodeFn {
 			return v.wait
 		}
 	}
-	f := compileEncoder(t)
+	f := compileEncoder(t, addr)
 	w.fn = f
 	close(w.ready)
-	encoderCache.Store(t, f)
+	encoderCache.Store(k, f)
 	return f
 }
 
@@ -280,10 +296,17 @@ var (
 	textMarshalerType = reflect.TypeOf((*encoding.TextMarshaler)(nil)).Elem()
 )
 
-func compileEncoder(t reflect.Type) encodeFn {
-	if t.Implements(marshalerType) || reflect.PointerTo(t).Implements(marshalerType) ||
-		t.Implements(textMarshalerType) || reflect.PointerTo(t).Implements(textMarshalerType) {
-		return encodeViaStdlib(t)
+func compileEncoder(t reflect.Type, addr bool) encodeFn {
+	// A marshaler on the value receiver is reachable from any position. One on
+	// the pointer receiver needs an address, and Go does not give a copy one:
+	// a map value, an array element reached through a value, or a value inside
+	// an interface encodes plainly, however available its storage looks from
+	// here. Taking the address of a copy is exactly the mistake that made this
+	// package disagree with encoding/json on eight shapes (docs/wrong.md).
+	if t.Implements(marshalerType) || t.Implements(textMarshalerType) ||
+		(addr && (reflect.PointerTo(t).Implements(marshalerType) ||
+			reflect.PointerTo(t).Implements(textMarshalerType))) {
+		return encodeViaStdlib(t, addr)
 	}
 	switch t.Kind() {
 	case reflect.String:
@@ -312,13 +335,13 @@ func compileEncoder(t reflect.Type) encodeFn {
 	case reflect.Float32, reflect.Float64:
 		return encodeFloatFn(t)
 	case reflect.Struct:
-		return compileStructEncoder(t)
+		return compileStructEncoder(t, addr)
 	case reflect.Pointer:
 		return compilePointerEncoder(t)
 	case reflect.Slice:
 		return compileSliceEncoder(t)
 	case reflect.Array:
-		return compileArrayEncoder(t)
+		return compileArrayEncoder(t, addr)
 	case reflect.Map:
 		return compileMapEncoder(t)
 	case reflect.Interface:
@@ -403,7 +426,7 @@ func ptrOf(rv reflect.Value) unsafe.Pointer {
 // compacting or HTML-escaping, and reproducing that faithfully is work with no
 // speed to gain: these types are rare and their own method dominates whatever
 // wraps it.
-func encodeViaStdlib(t reflect.Type) encodeFn {
+func encodeViaStdlib(t reflect.Type, addr bool) encodeFn {
 	if t.Kind() == reflect.Interface {
 		// An interface type that itself implements the marshaler: assert on
 		// the interface value, do not unwrap it. Unwrapping loses the static
@@ -437,7 +460,10 @@ func encodeViaStdlib(t reflect.Type) encodeFn {
 	// A marshaler on the pointer receiver only exists through the address;
 	// marshalling the value copy would silently fall back to the plain
 	// representation, which is what stdlib does only when no address exists.
-	ptrOnly := !t.Implements(marshalerType) && !t.Implements(textMarshalerType)
+	// ptrOnly means the method lives on the pointer receiver. compileEncoder
+	// only routes here when that is reachable, so addr is true whenever this
+	// matters; the conjunction states the invariant rather than trusting it.
+	ptrOnly := addr && !t.Implements(marshalerType) && !t.Implements(textMarshalerType)
 	asJSON := t.Implements(marshalerType) || reflect.PointerTo(t).Implements(marshalerType)
 	return func(e *encodeState, p unsafe.Pointer, rv reflect.Value) error {
 		var iv any
@@ -478,12 +504,17 @@ func encodeViaStdlib(t reflect.Type) encodeFn {
 			e.writeString(string(b))
 			return nil
 		}
-		b, err := json.Marshal(iv)
-		if err != nil {
-			return err
-		}
-		e.buf = append(e.buf, b...)
-		return nil
+		// Neither assertion held, so the marshaler is unreachable from this
+		// value and the plain representation is what stdlib would write. It is
+		// written here rather than delegated: routing through json.Marshal
+		// linked encoding/json's whole encoder into every binary that used
+		// this package, to produce output this package can produce itself.
+		//
+		// Looked up at run time rather than compiled into the closure: doing
+		// it eagerly would recurse through encodeViaStdlib for this same type.
+		// addr false is what makes compileEncoder pick the kind-based encoder,
+		// which is the whole point of coming here.
+		return encoderFor(t, false)(e, p, rv)
 	}
 }
 
@@ -662,7 +693,7 @@ func appendFloatStrconv(b []byte, f float64, bits int) []byte {
 
 func compilePointerEncoder(t reflect.Type) encodeFn {
 	elem := t.Elem()
-	inner := encoderFor(elem)
+	inner := encoderFor(elem, true) // the target of a pointer is addressable
 	return func(e *encodeState, p unsafe.Pointer, rv reflect.Value) error {
 		ep := *(*unsafe.Pointer)(p)
 		if ep == nil {
@@ -735,7 +766,7 @@ func compileSliceEncoder(t reflect.Type) encodeFn {
 	if leaf := encLeafOf(elem); leaf != leafNone {
 		return compileLeafSliceEncoder(leaf, elem.Size())
 	}
-	inner := encoderFor(elem)
+	inner := encoderFor(elem, true) // slice elements are addressable
 	esize := elem.Size()
 	return func(e *encodeState, p unsafe.Pointer, rv reflect.Value) error {
 		h := (*sliceHeader)(p)
@@ -820,9 +851,9 @@ type sliceHeader struct {
 	cap  int
 }
 
-func compileArrayEncoder(t reflect.Type) encodeFn {
+func compileArrayEncoder(t reflect.Type, addr bool) encodeFn {
 	elem := t.Elem()
-	inner := encoderFor(elem)
+	inner := encoderFor(elem, addr) // array elements inherit the array
 	esize := elem.Size()
 	n := t.Len()
 	return func(e *encodeState, p unsafe.Pointer, rv reflect.Value) error {
@@ -1258,7 +1289,7 @@ func encodeGeneralField(e *encodeState, f *encField, t reflect.Type, p unsafe.Po
 	return rv, first, nil
 }
 
-func compileStructEncoder(t reflect.Type) encodeFn {
+func compileStructEncoder(t reflect.Type, addr bool) encodeFn {
 	var fields []encField
 	var dom []domField
 	var walk func(reflect.Type, []int, uintptr, bool, int)
@@ -1321,10 +1352,12 @@ func compileStructEncoder(t reflect.Type) encodeFn {
 			keyPlain = appendQuotedOpts(keyPlain[:0], name, Options{EscapeHTML: false})
 			keyPlain = append(keyPlain, ':')
 			fields = append(fields, encField{
-				key:       key,
-				keyPlain:  keyPlain,
-				offset:    off + sf.Offset,
-				fn:        encoderFor(sf.Type),
+				key:      key,
+				keyPlain: keyPlain,
+				offset:   off + sf.Offset,
+				// A field is addressable when the struct is, and always when
+				// it is reached through an embedded pointer.
+				fn:        encoderFor(sf.Type, addr || viaPtr),
 				typ:       sf.Type,
 				index:     append(append([]int{}, index...), i),
 				omitEmpty: containsOpt(opts, "omitempty"),

@@ -2527,3 +2527,63 @@ length, pairs written in place, no backwards buffer and no copy)
 measured 6.20 and 13.2: the copy it removes costs about what the
 append's zero-fill adds. Both stay unwritten; the batch slice form
 lives in simd as FormatInts, where amortization is real.
+
+## A pointer-receiver MarshalJSON fired where Go says it cannot
+
+**Believed.** `Marshal` reproduces `encoding/json`'s output. The
+stdlib test suite runs against this package (`internal/stdlibtest`) and
+is green.
+
+**Actually.** Go calls a `MarshalJSON` declared on the **pointer**
+receiver only when the value is **addressable**. A map value, an array
+element reached through a value, a struct field of a value, and a value
+inside an interface are all unaddressable, so the method is unreachable
+and stdlib writes the plain representation. This package called it
+anyway. Eight of twenty probed shapes disagreed:
+
+    shape                        encoding/json      this package
+    plain value                  {"a":1}            "ptr"
+    map value                    {"k":{"a":1}}      {"k":"ptr"}
+    array element via value      [{"a":1}]          ["ptr"]
+    interface holding value      {"a":1}            "ptr"
+    struct field of value        {"F":{"a":1}}      {"F":"ptr"}
+    nested map in slice          [{"k":{"a":3}}]    [{"k":"ptr"}]
+    text marshaler, plain value  {"c":3}            "text"
+    text marshaler, map value    {"k":{"c":3}}      {"k":"text"}
+
+Slice elements, pointers, and value-receiver marshalers already agreed,
+which is why nothing caught it: those are the shapes anyone writes a
+test for.
+
+**Cause.** This encoder works from `unsafe.Pointer`, and `marshal`
+copies the top-level value into addressable scratch so the compiled
+encoders have something to point at. Taking the address of a copy makes
+every value look addressable. Addressability is a property of the
+language, not of whether storage happens to have an address.
+
+**How it surfaced.** Writing a dependency test in `simdhttp`, which
+asserted `encoding/json` was absent from its graph and failed. `go tool
+nm` then showed `encoding/json.Marshal` linked, and reading why led
+here (`simdhttp/docs/wrong.md` entry 13).
+
+**Source.** `marshal.go` `compileEncoder`, `encodeViaStdlib`,
+`encodeState.addressable`; `encoding/json` `newTypeEncoder`'s
+`allowAddr` and `condAddrEncoder`, which is how stdlib decides.
+
+**Consequence.** Addressability is now part of the compile key
+(`encKey{type, addr}`), so a type compiles to two encoders and the
+position decides which. Slice elements and a pointer's target are
+addressable; map values, interface contents, the top level, and
+anything below a non-addressable value are not; array elements and
+struct fields inherit, and a field behind an embedded pointer is
+addressable again. No runtime `CanAddr` on the encode path -- the
+distinction is settled at compile time, where it costs nothing.
+
+The `json.Marshal` fallback for an unreachable marshaler is gone with
+it: the plain representation is what it produced, and this package can
+produce that itself. `encoding/json.Marshal` and `Unmarshal` are no
+longer linked into a binary that uses this package -- 205 stdlib-json
+symbols down to 75, and a probe binary 191,704 bytes smaller. The 75
+that remain are the alias types (`RawMessage`, `Marshaler`, the error
+types), which have to stay: a caller's structs name them, and a defined
+type would not be the same type.
