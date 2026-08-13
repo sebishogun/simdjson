@@ -4,14 +4,17 @@ JSON for Go that locates a document's entire structure in a few vector passes
 and navigates that index instead of the bytes. Built on
 [simd.go](https://github.com/sebishogun/simd).
 
-It provides both a drop-in `encoding/json` surface — `Marshal`, `Unmarshal`,
+It provides a broad `encoding/json`-compatible surface — `Marshal`, `Unmarshal`,
 `Decoder`, `Encoder`, `Valid`, `Compact`, `Indent` — and direct access to the
 index, so a field can be read out of a document without decoding the rest of
 it.
 
-No cgo. The kernels are generated once from C and shipped as committed
-assembly, so the same code runs on amd64, arm64, riscv64, s390x, ppc64le and
-loong64.
+No cgo. Runtime builds use committed assembly supplied by `simd v1.20.0`; kernel
+generation and updates belong to that dependency. The package builds for amd64,
+arm64, riscv64, s390x, ppc64le and loong64. The benchmark tables are amd64-only.
+
+The root module requires Go 1.26.5 or later and
+`github.com/sebishogun/simd v1.20.0`.
 
 ```
 go get github.com/sebishogun/simdjson
@@ -49,19 +52,27 @@ A `Value` is a cursor into the index. `Get`, `Key`, `Index` and `Path` move;
 value. Iteration is available as callbacks — `ForEach`, `ForEachKey` — or as
 range-over-func: `All`, `Values`, `Keys`, `Members`.
 
-`GetPath` and `GetMany` read one or several dotted paths straight from a byte
-slice.
+`GetPath` reads one dotted path straight from a byte slice. `GetMany` reads
+several paths, each supplied as a slice of object-key components; it does not
+accept dotted strings, array indices, wildcards or queries.
 
 On gjson's own published fixture and rotated paths
-(bench/getpath_rows_test.go), the trade is: gjson and jsonparser answer a
-one-shot path on the 1.1 KB document in ~145 ns where `GetPath` costs 518 —
-they scan forward and stop, this indexes first, and `GetPath`'s documented
-promise (a document that does not parse yields Invalid) is what that index
-buys. From the SECOND query on the same document, `Parse` + `Doc.Path` runs
-each path at 143 ns — level with gjson's every-query price — and on
-documents twitter-sized and up the index wins from the first query (83 µs
-vs 105, further down). One-shot small-document gets are gjson's; everything
-repeated or sizable is ours.
+(bench/getpath_rows_test.go — the 506-byte widget document), gjson and
+jsonparser answer a one-shot path in about 145 ns where `GetPath` costs 575 ns.
+They scan forward and stop; this indexes first, and `GetPath`'s documented
+promise that malformed input yields `Invalid` is what that index buys. From the
+second query on the same document, `Parse` plus `Doc.Path` runs each path at 139
+ns, level with gjson's every-query price.
+
+On the 1.17 MB generated document (the access-shape benchmark in
+bench/fair_test.go), the index wins from the first query once the field is
+past the front:
+
+| one field on 1.17 MB | gjson | jsonparser | this |
+|---|---:|---:|---:|
+| early, at the front | 0.05 µs | 0.05 µs | 168 µs |
+| late, at the back | 412 µs | 778 µs | **231 µs** |
+| every item's score | 1,539 µs | 1,435 µs | **593 µs** |
 
 ### `encoding/json` drop-in
 
@@ -69,9 +80,12 @@ repeated or sizable is ours.
 `HTMLEscape`, `NewDecoder`, `NewEncoder`, `RawMessage`, `Marshaler`,
 `Unmarshaler`, and `encoding.TextMarshaler` / `encoding.TextUnmarshaler`.
 `Decoder` supports `UseNumber`, `DisallowUnknownFields` and `Token`. The
-`omitempty`, `omitzero` and `,string` struct tags are honoured. The error types
-are aliases of the standard library's, so existing type assertions continue to
-work.
+`omitempty`, `omitzero` and `,string` struct tags are honoured. Several
+compatibility types are aliases of the standard library's, so existing type
+assertions continue to work. `SyntaxError` is package-defined with the same
+`SyntaxError.Offset` meaning and compatible error behavior. This package must
+construct it, which is impossible through `encoding/json.SyntaxError`'s
+unexported message field.
 
 `MarshalTo` appends to a caller-supplied buffer and `MarshalWrite` writes to an
 `io.Writer`. `Options` selects encoder behaviour explicitly — `Options.EscapeHTML`,
@@ -80,9 +94,9 @@ work.
 
 ### Generated encoders
 
-The struct encoder compiled at run time walks a field table, and that walk
-costs about 11% on a real document against straight-line code. For types you
-own, `tools/structgen` emits the straight-line code at build time:
+The default struct encoder builds and caches a field-table walker at run time,
+and that walk costs about 11% on a real document against straight-line code.
+For types you own, `tools/structgen` emits the straight-line code at build time:
 
 ```go
 //go:generate go run github.com/sebishogun/simdjson/tools/structgen -types User,Status
@@ -92,7 +106,7 @@ The generated file registers itself via `RegisterEncoder`; `Marshal` then uses
 it for that type everywhere it appears — top level, struct fields, slice
 elements, map values. Output is byte-identical to the reflect path, which the
 generator's own differential asserts. It declines any type it cannot encode
-exactly — maps, pointers, interfaces, `[]byte`, embedded fields, tag options,
+exactly — maps, pointer-to-pointer fields, interfaces, `[]byte`, embedded fields, tag options,
 types with their own `MarshalJSON` — and a declined type keeps the reflect
 encoder. Nothing is compiled at run time.
 
@@ -103,20 +117,29 @@ byte-for-byte contract.
 
 ### Editing, streaming and files
 
-`SetPath`, `SetRawPath` and `DeletePath` rewrite a document in place by byte
-range, without decoding it. `Skip` returns the extent of the value at the start
-of a slice. An edit validates the document and the replacement before it
-splices — a Set that produces something unparseable is worse than an error —
-and that is the whole difference from sjson, which validates neither: on a
-631 KB document, one field edit runs at 1,990 MB/s here against sjson's 4,492
-(bench/editing_rows_test.go). The contract costs a validation pass; the
-number is what it costs.
+`SetPath`, `SetRawPath` and `DeletePath` return a new slice with a byte-range
+edit, without decoding the document or writing through the input. `Skip`
+validates and locates the first complete JSON value in a slice, returning its
+`[start:end]` offsets and excluding trailing bytes. An edit validates the
+document and replacement before it splices. sjson validates neither. On the 631
+KB twitter corpus (the SetPath benchmark in bench/editing_rows_test.go):
+
+| one field edit | this | sjson |
+|---|---:|---:|
+| shallow path | 2,013 MB/s | **4,038 MB/s** |
+| deep path | 1,805 MB/s | **2,035 MB/s** |
+
+sjson runs 2.0x faster on the shallow row and 1.13x on the deep one. The
+validation contract costs a pass, and the table prices it.
 
 `ForEachLine`, `ForEachLineReader` and `ForEachLineReaderParallel` read
-newline-delimited JSON.
+newline-delimited JSON. Callback `Value` instances borrow reused batch storage
+and must not be retained after the callback returns.
 
-`OpenFile` maps a file and returns a `MappedFile` with `Bytes`, `Doc` and
-`Close`.
+`OpenFile(path, validate)` maps and indexes a file. Call `Close` when finished.
+`Bytes`, `Doc`, `Value.Raw` and `Value.StringNoCopy` results are valid only until
+`Close`; the mapped `Bytes` slice is read-only. `Value.String` returns a copy
+which can outlive the mapping.
 
 ## `Parse` or `Scan`
 
@@ -128,23 +151,26 @@ proves the parts never read are well-formed. Malformed input then yields wrong
 answers rather than errors — nothing reads out of bounds and nothing panics,
 but the result carries no guarantee. Use it for bytes you produced.
 
+`GetPath` also uses the non-validating scan path for one-shot lookup. Use
+`Parse`, or `Scan` followed by `Doc.Path`, when you want an explicit reusable
+document.
+
 Validation is the larger part of the cost, which is what makes the distinction
 worth having.
 
-`Parser` reuses its index between documents: 318 B per parse against 1,008 KB,
-and 286 µs against 345 µs on a 230 KB document.
+`Parser` reuses its index between documents. The current benchmark snapshot has
+no parser-reuse row, so no allocation or latency claim is made here.
 
 ## Performance
 
-Eight samples per row, shuffled, one process per row, minimum of each, on an
-idle amd64 machine; every table below is confirmed by an independent second
-pass (worst row-to-row deviation 3.3%). The
-`encoding/json` columns are the v1 engine; Go 1.27 intends to make the much
-faster jsonv2 engine the default, and `make bench-v2` measures against it —
-stdlib struct decode rises to 614–712 MB/s (native v2 API: 759–896), and every
-row here still holds, at roughly 2–3× instead of 8×. Every
-Competitors run in the
-same process on the same bytes; [bench/](bench) is the harness.
+The snapshot-backed tables below use
+[`docs/bench/compare-2026-08-08.json`](docs/bench/compare-2026-08-08.json):
+eight samples per row, shuffled, one process per row, and the minimum of each on
+an idle amd64/AVX-512 machine. The snapshot records Go 1.26.2, while the root
+module now requires Go 1.26.5. The `encoding/json` columns use the v1 engine.
+`make bench-v2` measures the experimental jsonv2 engine separately; no jsonv2
+snapshot is committed, so its numbers are not summarized here. Competitors run
+in the same process on the same bytes; [bench/](bench) is the harness.
 
 **Parsing** — a document in, a navigable and validated structure out:
 
@@ -220,7 +246,7 @@ column beats every library except goccy at every size. citm is goccy's row, cut
 from 41% to 22% by the one-walk integer parse (segmentio's 1,388 MB/s now
 trails our 1,463): tiny objects of small integers, where a hand-tuned
 scanner pays less per token than this design's index amortizes. An index-free prototype measured
-4–5× SLOWER on every corpus, and the entry in [`wrong.md`](docs/wrong.md)
+4–5× slower on every corpus, and the entry in [`wrong.md`](docs/wrong.md)
 has the numbers. jsoniter and segmentio trail everywhere else measured —
 191 and 404 MB/s on canada, 213 and 484 on the `[]float64` — and both are
 in the harness under stdlib-compatible configurations.
@@ -259,35 +285,34 @@ the same map produce five different outputs. Both are in the harness, the second
 marked not comparable.
 
 **Decoded into `any`** — `map[string]any` and `[]any` out of every corpus
-shape, MB/s, best of two passes, decodes cross-checked before timing. This
-family was sonic's on all twelve shapes until the any path was cured of
+shape, MB/s, minimum of eight samples per row. This family was sonic's on all
+twelve shapes until the any path was cured of
 per-string and per-key `unquote` and numbers stopped paying an allocation
 per box (the float payloads live in a document slab, like decoded strings):
 
 | into `any`, MB/s | ours | sonic | goccy | stdlib |
 |---|---|---|---|---|
-| twitter | 570 | **683** | 361 | 197 |
-| citm | **808** | 712 | 434 | 207 |
-| canada | **483** | 371 | 180 | 149 |
-| numbers | 520 | 551 | 204 | 164 |
-| github_events | 601 | **829** | 455 | 202 |
-| apache_builds | 494 | **695** | 428 | 200 |
-| gsoc-2018 | 1,424 | **1,989** | 744 | 283 |
-| instruments | 453 | **570** | 294 | 175 |
-| update-center | 382 | **466** | 264 | 172 |
-| mesh | 386 | 362 | 152 | 129 |
-| mesh.pretty | **849** | 646 | 301 | 183 |
-| marine_ik | **413** | 342 | 157 | 128 |
+| twitter | 555 | 538 | 337 | 194 |
+| citm | **792** | 610 | 375 | 206 |
+| canada | **499** | 344 | 174 | 145 |
+| numbers | 530 | 550 | 203 | 155 |
+| github_events | 594 | 605 | 389 | 204 |
+| apache_builds | 514 | 521 | 415 | 190 |
+| gsoc-2018 | 1,367 | **1,491** | 781 | 284 |
+| instruments | 484 | 465 | 292 | 179 |
+| update-center | 375 | 351 | 270 | 162 |
+| mesh | 373 | 382 | 149 | 131 |
+| mesh.pretty | **802** | 662 | 294 | 184 |
+| marine_ik | **391** | 329 | 153 | 126 |
 
 Bold marks a lead past the 8.3% noise floor; unmarked cells are
 statistically level, measured against sonic v1.15.2. The split follows the
-data's shape: this package holds the array-heavy corpora — canada 1.30×,
-citm, mesh.pretty, marine_ik — where its []any values carve exact-size
-from a document-scoped slab; sonic holds six string- and object-heavy
-shapes by 18–40%, where its assembled walker feeds map assignment faster
-than a compiled Go loop can. Two are level. If decoding into `any` is
-your hot path, the shape of your documents decides; measure both. goccy
-and stdlib trail throughout.
+data's shape: this package leads on canada by 1.45×, citm by 1.30×,
+mesh.pretty by 1.21× and marine_ik by 1.19×, where its `[]any` values carve
+exact-size from a document-scoped slab. sonic leads gsoc-2018 by 1.09×. The
+other seven shapes are level. If decoding into `any` is your hot path, the
+shape of your documents decides; measure both. goccy and stdlib trail
+throughout.
 
 **Text in, text out**, against `encoding/json`, MB/s:
 
@@ -315,20 +340,17 @@ next; docs/wrong.md holds that measurement, alongside every rejected
 step on the way here.
 
 **Under concurrency** — aggregate throughput, every goroutine decoding its
-own twitter into its own struct (the many-requests server shape;
+own twitter into its own struct (the many-requests server shape in
 bench/parallel_curve_test.go):
 
-| MB/s aggregate | 1 thread | 4 | 16 | 32 |
-|---|---|---|---|---|
-| ours | **1,950** | **7,494** | **17,661** | **20,041** |
-| goccy | 1,694 | 6,104 | 13,365 | 15,762 |
-| sonic | 1,387 | 4,976 | 10,562 | 11,952 |
-| encoding/json | 208 | 850 | 2,038 | 2,382 |
+| MB/s aggregate, full machine | ours | goccy | sonic | encoding/json |
+|---|---:|---:|---:|---:|
+| full-machine parallel run | **27,824** | 21,783 | 13,795 | 2,453 |
 
-Fastest at every width, and the flattest curve is sonic's, not ours. This is
-the *many documents* axis; the *one document* axis — a single payload sharded
-across cores past 8 MB — is the at-scale family above, which no other
-library has at all.
+This is 1.28× goccy, 2.02× sonic and 11.3× stdlib. The per-thread curve is not
+in the committed record, so no claim about its shape is made here. This is the
+*many documents* axis; the *one document* axis — a single payload sharded
+across cores past 8 MB — is the at-scale family above.
 
 **Cold start** — the first operation on a never-seen type, measured by
 building a fresh type per iteration (bench/coldstart_test.go), which is what
@@ -362,32 +384,34 @@ prices, reached through a different door.
 **Small documents** are the size where an index does not pay. It costs the same
 few passes whether the document is 64 bytes or a megabyte:
 
-| | this | fastjson | encoding/json |
+| | this (`Parse`) | fastjson | `encoding/json.Valid` |
 |---|---|---|---|
-| 64 B | 123 ns | 40 ns | 76 ns |
-| 200 B | 276 ns | 103 ns | 233 ns |
-| 2 KB | **890 ns** | 1,080 ns | 3,437 ns |
-| 20 KB | **7,951 ns** | 10,882 ns | 24,271 ns |
+| 64 B | 145 ns | 39 ns | 73 ns |
+| 200 B | 236 ns | 101 ns | 214 ns |
+| 2 KB | **859 ns** | 1,062 ns | 3,191 ns |
+| 20 KB | **7,963 ns** | 10,660 ns | 22,646 ns |
 
 The crossover is between 200 bytes and 2 KB. Below it, `encoding/json` is the
-better choice.
+better choice. The third column is validation rather than decoding, matching
+the small-input benchmark in bench/small_test.go.
 
 **Pulling one field out of a document.** 10,000 items, 1.17 MB, one field read.
 Everything here validates the whole document:
 
 | | 10,000 items | |
 |---|---|---|
-| **this — `Parse`** | **0.802 ms** | |
-| [valyala/fastjson](https://github.com/valyala/fastjson) | 1.307 ms | 1.63× |
-| [minio/simdjson-go](https://github.com/minio/simdjson-go) | 2.054 ms | 2.56× |
-| [bytedance/sonic](https://github.com/bytedance/sonic) | 5.344 ms | 6.66× |
-| [goccy/go-json](https://github.com/goccy/go-json) | 8.794 ms | 10.97× |
-| `encoding/json` | 9.764 ms | 12.2× |
+| **this — `Parse`+`Get`** | **0.805 ms** | |
+| [valyala/fastjson](https://github.com/valyala/fastjson) | 1.345 ms | 1.67× |
+| [minio/simdjson-go](https://github.com/minio/simdjson-go) | 2.025 ms | 2.52× |
+| [bytedance/sonic](https://github.com/bytedance/sonic) | 5.471 ms | 6.80× |
+| [goccy/go-json](https://github.com/goccy/go-json) | 9.202 ms | 11.4× |
 
-fastjson led this table by 9% when it was first measured; the kernel work
-since put `Parse` 1.63× ahead. fastjson builds a value tree into a reusable
-arena rather than an index, so navigation afterwards is a pointer walk where
-this is a lookup into a position array.
+These are the validating equivalent-work row and matching field-get rows in
+the 2026-08-08 snapshot. No stdlib row for this
+comparison is committed, so none is printed. The non-validating `Scan`+`Get`
+row on the same document takes 0.169 ms. fastjson builds a value tree into a
+reusable arena rather than an index, so navigation afterwards is a pointer walk
+where this is a lookup into a position array.
 
 **Against lazy scanners.** [gjson](https://github.com/tidwall/gjson) and
 [jsonparser](https://github.com/buger/jsonparser) scan for a path and stop at
@@ -405,32 +429,32 @@ With validation on both sides, on a 10,000-item document:
 
 | | gjson | this | |
 |---|---|---|---|
-| both validating — `gjson.Valid`+`Get` against `Parse`+`Get` | 739 µs | 802 µs | gjson 1.08× — level |
-| neither validating — `gjson.Get` against `Scan`+`Get` | 0.1 µs | 169 µs | gjson ~1,700× |
+| both validating — `gjson.Valid`+`Get` against `Parse`+`Get` | 741 µs | 805 µs | gjson 1.09× — at the noise floor |
+| neither validating — `gjson.Get` against `Scan`+`Get` | 0.05 µs | 170 µs | gjson ~3,200× |
 
 For one field, stop-at-first-match wins by construction when nothing is
-validated, and validation brings the two level. Two comparisons where the
-operations do match:
+validated, and validation brings gjson's lead down to the noise-floor bound.
+Two comparisons where the operations do match:
 
 | reading the whole document once | time | result |
 |---|---|---|
-| `gjson.Valid` | 732 µs | a `bool` |
-| **`Scan`** | **173 µs** | a reusable index — **4.2×** |
-| `Parse` | 809 µs | that index, and the grammar proved |
+| `gjson.Valid`+`Get` | 741 µs | a `bool` and the field |
+| **`Scan`+`Get`** | **170 µs** | a reusable index and the field — **4.3×** |
+| `Parse`+`Get` | 805 µs | that index, the field, and the grammar proved |
 
 gjson retains nothing, so each `Get` rescans from byte zero, while this indexes
 once. Reading `items.N.score` for N across a 10,000-item document:
 
 | queries | gjson | this | |
 |---|---|---|---|
-| 1 | 0.1 µs | 169 µs | gjson ~1,700× |
-| 10 | 3.1 µs | 170 µs | gjson 55× |
-| 100 | 220 µs | **205 µs** | **1.07× — level** |
-| 1,000 | 20.2 ms | **3.1 ms** | **6.4×** |
+| 1 | 0.09 µs | 168 µs | gjson ~2,000× |
+| 10 | 1,934 µs | **448 µs** | **4.3×** |
+| 100 | 20,359 µs | **3,072 µs** | **6.6×** |
+| 1,000 | 205 ms | **30.0 ms** | **6.8×** |
 
-The crossover is about a hundred queries per document. Both are quadratic —
-gjson rescans to reach element N, `Index(j)` walks j elements — but each step
-here is a lookup rather than a byte scan.
+The crossover is between one and ten queries. Both are quadratic — gjson
+rescans to reach element N, `Index(j)` walks j elements — but each step here is
+a lookup rather than a byte scan.
 
 gjson offers a path language this does not: wildcards, `#(age>45)` filters,
 about fifteen modifiers, JSON Lines and custom modifiers. This has `Get`, `Key`,
@@ -438,10 +462,10 @@ about fifteen modifiers, JSON Lines and custom modifiers. This has `Get`, `Key`,
 functions "expect that the json is well-formed" and that bad JSON "may return
 back unexpected results", which is what the validating row above measures.
 
-**Choosing.** gjson or jsonparser for pulling a field or two from a document
-you produced. This package when the document comes from outside and must be
-checked, when it will be queried more than a few hundred times, or when the
-target is not amd64.
+**Choosing.** gjson or jsonparser for one field from a document you produced
+and will not query again. This package when the document comes from outside and
+must be checked, when the same document will be queried more than a handful of
+times, or when the target is not amd64.
 
 ### At a gigabyte and beyond
 
@@ -541,7 +565,7 @@ Every row in the tables above, drawn. Ratio is time ÷ this library's time on
 the same bytes; the dashed line is 1.0, so bars below it are rows another
 library wins — and they are all here, because a chart that only shows the
 winning side is a sales pitch. The throughput charts carry the same rows in
-MB/s. All figures are regenerable and honest by construction: the snapshot
+MB/s. All figures are reproducible from the committed snapshot. The snapshot
 they are drawn from ([`docs/bench/`](docs/bench)) names the machine, the
 instruction-set tier, the Go version and the date, and `make bench-all`
 re-measures and re-renders.
@@ -576,9 +600,11 @@ the minimum converges to the true code speed). The machine is quiet, the tier
 is the one named in the snapshot (`simd.Tier()`), and the rivals run in the
 same process family on the same bytes. Slow rows — a benchmark whose single
 iteration exceeds the discovery threshold — are skipped and listed in the
-snapshot rather than run for hours; `-include-slow` restores them. The full
-record is `make bench-all`; the raw gate numbers are in
-[`testdata/bench/`](testdata/bench).
+snapshot rather than run for hours; `-include-slow` restores them. The
+comparison record is `make bench-all` and its snapshots live in
+[`docs/bench/`](docs/bench). The separate root-module regression-gate baseline
+is in [`testdata/bench/`](testdata/bench); `make bench-check` exercises that
+gate rather than the multi-library suite.
 
 ## Limits
 
@@ -586,16 +612,22 @@ record is `make bench-all`; the raw gate numbers are in
 2 GiB, because a bracket position is an `int32` and the index is already 0.93×
 the size of the document; `int64` positions would take it past 1.4× and charge
 every ordinary parse for a size that has a better answer. Above the cap they
-return an error naming `Decoder`, which streams in 64 KiB buffers and has no
-limit.
+return an error naming `Decoder`, which has no package-defined total-input limit
+and processes a stream incrementally. Individual values still require working
+memory, so practical limits depend on value size and available resources.
 
-**Whole-document decoding.** Reading an entire document into Go values is
-slower than the standard library's single fused decode. An index pays for
-reaching *into* a document, not for reading all of it.
+**Whole-document decoding.** An index pays for reaching into a document, and
+whole-document decoding has a different cost profile. See the measured struct,
+`any`, and large-array tables above rather than assuming one implementation wins
+every shape.
 
 **Strings with escapes are not zero-copy.** A string containing no backslash is
 returned without copying out of the document; one with an escape is decoded into
 a new string.
+
+**`StringNoCopy` aliases input.** Keep the original byte slice alive and
+unmodified while using the returned string. Use `String` when the value escapes
+the input's lifetime.
 
 **Small inputs.** Below roughly a kilobyte the fixed cost of the index is the
 whole cost. See the table above.
@@ -617,11 +649,12 @@ go test ./...
 go test -run '^$' -fuzz FuzzAgainstStdlib -fuzztime 60s
 make verify        # fmt, vet, tests, race, every instruction tier, purego
 make fuzz          # every differential target
+make test-cross    # manual Docker/QEMU lane: arm64, s390x, ppc64le
 ```
 
-The suite runs against each instruction tier separately (`scalar`, `sse2`,
-`avx2`, `avx512`) and under `-tags purego`, so every dispatch path is covered
-rather than only the one the build machine selects.
+The ordinary verification suite runs the host against `scalar`, `sse2`, `avx2`
+and `avx512` dispatch selections and against `-tags purego`. `make test-cross`
+is a separate manual lane, not part of `make verify` or CI.
 
 Findings that shaped the implementation, including measurements that argued
 against changes that were then reverted, are recorded in
@@ -680,27 +713,28 @@ none of it is asserted from goodwill.
 
 **Use this library when:**
 
-- **Documents are a megabyte or more.** Fastest Go parse and validate on
-  every corpus measured (Performance tables above), and past 8 MB fastest,
-  period — the parallel family has no counterpart in Go or C++
+- **Documents are a megabyte or more.** Fastest parse and validate among the
+  libraries and configurations measured on the listed corpora; past 8 MB the
+  parallel family has no counterpart among the libraries examined here
   ([`docs/cpp-baseline.md`](docs/cpp-baseline.md)).
-- **You serve many requests.** Fastest aggregate decode at every thread
-  count, 20 GB/s at 32 threads, with the flattest competitor curve being
-  sonic's, not ours (concurrency table).
+- **You serve many requests.** Fastest aggregate decode of the four measured
+  libraries: 27.8 GB/s on the snapshot machine against goccy's 21.8 and
+  sonic's 13.8 (concurrency table).
 - **Streams: NDJSON, logs, exports.** The streaming tables, the 10 GB rows
   under ten megabytes of heap, and a `Value` loop that pipelines its batches
   across cores.
 - **Numbers dominate.** canada-class struct decode level with sonic, plain
   `[]float64` ahead of it, the numbers corpus ahead — the one-walk
   integer/float parsers and slab boxing did this.
-- **You query one document more than once.** The second dotted-path query
-  costs what gjson pays for every query; from twitter-size up the index wins
-  from the first (GetPath notes above).
-- **You decode into `any`.** Four leads, five levels, three floor-adjacent
-  across twelve shapes (the `any` table).
+- **You query one document more than once.** The second dotted-path query on
+  the 506-byte fixture costs 139 ns against gjson's 145 ns for every query; on
+  the 1.17 MB access rows the index wins from the first query once the field is
+  past the front (GetPath notes above).
+- **You decode into `any`.** Five leads and seven level rows across twelve
+  shapes (the `any` table).
 - **Deploy posture matters.** No cgo, no JIT, no runtime executable memory,
-  same code on six architectures, the fastest cold start in the field
-  (first-contact row — sonic pays 2.5× compiling), and the conformance
+  builds on six architectures, the fastest cold start among the measured set
+  (first-contact row — sonic pays 268× compiling), and the conformance
   suites (JSONTestSuite, jsonchecker, UTF-8 stress) run in the ordinary
   test pass with zero disagreements against encoding/json.
 - **You own your types and want the last drop.** `tools/structgen` emits
@@ -710,49 +744,46 @@ none of it is asserted from goodwill.
 **Prefer something else when:**
 
 - **Tiny one-shot parses dominate.** Sub-2 KB single documents: goccy's
-  scanner core leads decode (176 ns vs our 404 on the field's small
-  fixture), stdlib is fine, and Go 1.27's jsonv2 narrows every library's
-  margin there for free.
+  scanner core leads decode (201 ns vs our 416 on the field's small fixture),
+  and the standard library is often sufficient.
 - **Small-struct Marshal is the hot path.** sonic's fused JIT writer holds
   ~2× (the decomposition in [`wrong.md`](docs/wrong.md) says exactly why,
   and what it would cost to chase) — if its posture fits your deploy.
 - **Dense tiny-object decode.** citm-class shapes: goccy leads by ~1.2×
   (same scanner-core wall, measured three ways).
 - **One-shot field-gets on small documents.** gjson answers in 145 ns where
-  we pay 518 for the index and the validity promise; the trade flips on
+  we pay 575 for the index and the validity promise; the trade flips on
   size or repetition (GetPath notes).
 - **Indented output is the product.** MarshalIndent trails goccy's fused
-  indent encoder by 1.24×.
+  indent encoder by 1.11×.
 
 **Known costs, stated:** the index is real memory (roughly document-sized;
-`Parser` reuse amortizes it); performance numbers are measured on amd64 —
-the other five architectures run the same code and the same tests, but the
-tables are from one machine; and published comparisons elsewhere often use
+`Parser` reuse amortizes it); performance numbers are measured on amd64, while
+the other five architectures are build targets rather than latency claims; and
+published comparisons elsewhere often use
 lossy configurations (unsorted keys, skipped validation, warmed JITs) that
 this harness deliberately refuses, so our numbers for competitors run lower
 than their READMEs and are the defensible ones.
 
 ## Status
 
-Feature-complete against `encoding/json`: the drop-in surface passes the
-stdlib's own decode, encode, stream and tag test files, vendored and run in
-CI, and every entry point is differentially fuzzed against it. Wall-clock
-numbers are measured on amd64 (tier and machine named in each snapshot);
-the `simd` package underneath is correctness-verified on six architectures
-under emulation and wall-clock-verified on amd64 and arm64 NEON.
+The latest local tag is **v0.6.0**, while the latest published GitHub release is
+**v0.2.0**. The API remains pre-1.0. The root module requires Go 1.26.5 and
+`simd v1.20.0`; the separate comparison module in `bench/` still declares Go
+1.25 and is not covered by the root CI lane.
+
+The broad `encoding/json`-compatible surface passes the vendored standard
+library decode, encode, stream and tag tests, and its entry points are covered
+by differential fuzz targets. Package-specific APIs such as `Scan`, indexed
+`Value` cursors, mapping, edits and extended options retain their documented
+semantics. Wall-clock numbers are measured on amd64 only.
 
 ## The rest of the family
 
-All built on [simd.go](https://github.com/sebishogun/simd), which generates its
-kernels once from C and ships them as committed assembly for nine instruction
-sets — so none needs cgo, and none is amd64-only.
-
-| | |
-|---|---|
-| [**simd.go**](https://github.com/sebishogun/simd) | 474 vector operations over slices, bytes and text. The kernels everything else is built from. |
-| [**simdblas**](https://github.com/sebishogun/simdblas) | A BLAS backend for gonum. One `blas64.Use` call and `mat`, `stat` and `optimize` run on it. |
-| [**simdcsv**](https://github.com/sebishogun/simdcsv) | CSV reading on one vector scan per record. |
-| [**simdvec**](https://github.com/sebishogun/simdvec) | Embedding search whose whole index scan is one matrix-vector product. |
+The maintained inventory of libraries built on `simd` is in the
+[`simd` README](https://github.com/sebishogun/simd#built-on-this). Platform,
+performance and release status stay with each repository instead of being
+copied here.
 
 ## License
 
