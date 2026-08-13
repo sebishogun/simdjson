@@ -64,7 +64,7 @@ path the word pass is itself a kernel (`JSONStage1`, structural.go:491-528).
 Past 8 MB the scan shards across cores with a serial merge for cross-segment
 pairs, bit-identical to the serial path (parallel_index.go:13-15). The output
 is deliberately small: brackets only, not every structural character and not
-every token — both were tried and are slower (structural.go:14-15; wrong.md).
+every token — both were tried and are slower (structural.go:19-21; wrong.md).
 
 **Stage two — parse and access.** `Parse` runs a recursive grammar descent
 over the index (`validateValue`/`validateObject`/`validateArray`,
@@ -105,8 +105,11 @@ aliased because the `Kind` constant owns the name (compat.go:26-29).
 
 ## Ownership and data flow
 
-- `Parse(data)` keeps the caller's `data`; the `Doc` points into it. Strings
-  without escapes alias it; escape-decoded strings are interned into the
+- `Parse(data)` keeps the caller's `data`; the `Doc` points into it.
+  Navigation never aliases input: `Value.String` returns a fresh copy every
+  time (clean strings one `[]byte`→`string` copy, escaped strings unescaped
+  into fresh storage), and only `StringNoCopy` and `Raw` alias the
+  document's bytes. Strings decoded by `Decode` are interned into the
   document's `strbuf`, `[]any` backings into `anySlab`, boxed floats into
   `f64buf` — append-only buffers whose chunks are abandoned, never moved, so
   handed-out results are stable (simdjson.go:144-179). The full table is in

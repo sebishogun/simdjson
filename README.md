@@ -649,9 +649,10 @@ whole-document decoding has a different cost profile. See the measured struct,
 `any`, and large-array tables above rather than assuming one implementation wins
 every shape.
 
-**Strings with escapes are not zero-copy.** A string containing no backslash is
-returned without copying out of the document; one with an escape is decoded into
-a new string.
+**`String` copies, always.** `Value.String` returns a new Go string in every
+case: a clean string costs one `[]byte`→`string` copy, an escaped string is
+unescaped into fresh storage. The zero-copy path is `StringNoCopy`, and its
+lifetime rule is below.
 
 **`StringNoCopy` aliases input.** Keep the original byte slice alive and
 unmodified while using the returned string. Use `String` when the value escapes

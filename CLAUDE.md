@@ -1,8 +1,9 @@
 # Working on this project
 
 The standing rules below were earned by measurement; each one cites the
-episode that produced it. They are identical in content to AGENTS.md and must
-stay in agreement with it.
+episode that produced it. They state the same standing rules as AGENTS.md
+from the project angle and must stay in agreement with it; each file keeps
+its own phrasing and the rules that are useful to its reader.
 
 ## What this product is, and what it is not
 

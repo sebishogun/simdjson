@@ -23,9 +23,13 @@ lost.
 | `GetMany` | api.go:46 | `Parse` + one `Doc.Get` per path | whole document validated; missing path yields `Invalid` in that slot |
 | `Skip` | api.go:68 | `Scan` + root extent | first complete value located; trailing bytes are not an error |
 
-`Parse` and `Scan` both keep the caller's `data` — it is not copied — and every
-string a `Value` yields points into it unless the string contains an escape
-(simdjson.go:251-252). This is the root of the ownership rules in
+`Parse` and `Scan` both keep the caller's `data` — it is not copied — and
+navigation reads from it without writing. Strings do not alias it except via
+`Value.StringNoCopy` and `Value.Raw`: `Value.String` returns a fresh copy in
+every case (see the ownership LLD). The claim in `Parse`'s comment that
+"every string a Value yields points into it unless the string contains an
+escape" (simdjson.go:251-252) is a stale source-doc defect, noted here rather
+than edited. This is the root of the ownership rules in
 [value-and-ownership](value-and-ownership.md).
 
 ## The index
@@ -54,7 +58,7 @@ string a `Value` yields points into it unless the string contains an escape
 
 Stage one emits deliberately little: the bracket positions and their pairing,
 not every structural character and not every token — both were tried and both
-are slower here (structural.go:14-15; wrong.md entries 2 and the
+are slower here (structural.go:19-21; wrong.md entries 2 and the
 pseudo-structural measurement).
 
 **Sizing.** A bracket position is an `int32`, and the index is already about
@@ -76,7 +80,7 @@ does by default (wrong.md, "A size limit the code did not honour").
 Raising the cap to 4 GiB by making `pos` and `match` unsigned was considered
 and rejected: a signedness change through the binary search and every consumer
 of `match`, in the hottest code here, for a capability the limit's answer —
-`Decoder` — does not need (structural.go:1072-1076). The open route to a larger
+`Decoder` — does not need (structural.go:1065-1069). The open route to a larger
 limit is a per-chunk base (competition.md:133-139; roadmap.md).
 
 ## Stage one: from bytes to masks to pairs
@@ -188,8 +192,10 @@ and later documents allocate almost nothing (simdjson.go:226-233). A `Parser`
 is not safe for concurrent use (simdjson.go:233), and a `Doc` returned from it
 borrows its buffers and is only valid until the next call on the same parser
 (simdjson.go:239). `Unmarshal` pools the scratch instead: `indexPool` recycles
-the masks, bracket array and in-string words, and `docPool` recycles the `Doc`
-header (unmarshal.go:27-34, 51-60). `Valid`, `Compact` and `Indent` take the
+the masks, bracket array and in-string words (indexPool declared at
+unmarshal.go:27-34), and `docPool` recycles the `Doc` header (declared at
+unmarshal.go:1090-1092, borrowed and returned at the use site unmarshal.go:51-60).
+`Valid`, `Compact` and `Indent` take the
 same pool path (valid.go:74-79, 142-146, 219-224).
 
 ## Tier dispatch and platform scope

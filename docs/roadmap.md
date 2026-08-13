@@ -30,7 +30,7 @@ rebuilt.
   cost. ... a document under 2 GiB has exactly one chunk with base zero, which
   is the code that runs today." Also competition.md:133-139 (why delta
   offsets do not port: this package navigates, `matchBracket` needs random
-  access to `pos`). The 4 GiB signedness change was rejected (structural.go:1072-1076);
+  access to `pos`). The 4 GiB signedness change was rejected (structural.go:1065-1069);
   the chunk base is the alternative that keeps `int32` positions. Note the
   second cap: `match` holds entry indices in `int32`, capping brackets at 2^31
   independently of byte count (competition.md:138-139).
@@ -147,11 +147,11 @@ rebuilt.
 
 ## API and release maturity
 
-- **Status (snapshot, verified 2026-08-13).** Pre-1.0. Latest local tag v0.6.0;
-  latest published GitHub release v0.2.0; API remains pre-1.0. README Status is
-  the canonical current status — this roadmap's release facts are a dated
-  snapshot and defer to it for current truth. The branch this roadmap sits on
-  is `docs/v120-documentation`.
+- **Status (snapshot, verified 2026-08-13 on branch `docs/v120-documentation`).**
+  Pre-1.0. Latest local tag v0.6.0; latest published GitHub release v0.2.0;
+  API remains pre-1.0. README Status is the canonical current status — this
+  roadmap's release facts are a dated snapshot and defer to it for current
+  truth.
 - **Release gates.** `make verify` (minus the known nested-module blocker,
   see verification.md), `make bench-check` on an idle machine, `make test-cross`
   for arm64/s390x/ppc64le, and `make fuzz` — "both of which are a maintainer

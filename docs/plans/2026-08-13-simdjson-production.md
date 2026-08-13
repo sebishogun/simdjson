@@ -2,7 +2,7 @@
 
 > **For Claude:** REQUIRED SUB-SKILL: Use superpowers:executing-plans to implement this plan task-by-task.
 
-**Goal:** Move the roadmap's open candidates through measurement-first evaluation in bite-sized tasks, holding every gate green and recording every outcome — shipped changes land with tests, and dead ends land in docs/wrong.md. Nothing here promises a win: each task's first deliverable is the instrument that would show the win if it existed.
+**Goal:** Move the roadmap's open candidates through measurement-first evaluation in bite-sized tasks, holding every gate green and recording every outcome — shipped changes land with tests, and dead ends land in docs/wrong.md. Nothing here promises a win: each task's first deliverable is the instrument that would show the win if it existed. Task 0 — the shape sweep — runs before any candidate work, per the sweep-before-tuning policy in CLAUDE.md and the roadmap's evaluation order.
 
 **Architecture:** One package (`simdjson`) over the two-stage index; the candidates touch `structural.go`/`scan.go` (chunk base, stage-one kernel), `stream.go`/`stream_prefetch.go` (batch overlap), `path.go` (GetPathTrusted); measurement uses the existing gate (`tools/benchcheck`, `testdata/bench/`), the comparison harness (`bench/`), and the disassembly workflow; evaluation discipline is in `docs/verification.md` and CLAUDE.md.
 
@@ -21,6 +21,51 @@
 - **Outcome rule:** each task ends by either keeping the change (gates green, bench-check green, commit) or deleting it and recording the measurement in docs/wrong.md. No task ends with the code changed and the record unchanged.
 - **Nested-module rule:** no edits to `bench/go.mod`, `tools/go.mod`, `go.mod`/`go.sum`, Makefile, or workflows in this session's scope unless a task says otherwise — the `vet-vs` blocker is documented in docs/verification.md and fixed in its own dedicated change.
 - **Bench gates:** `make bench-check` for the root gate; `make bench-agree` before re-recording baselines; `make bench-update` only with a recorded reason.
+
+---
+
+## Task 0: Sweep for unmeasured shapes before any candidate work
+
+**Goal:** Run the shape sweep first, per the policy "the first move is a
+sweep for the unmeasured pair, not a profile of a measured one" (CLAUDE.md;
+roadmap "Evaluation order"). No candidate task below starts until this task
+has run and its outcome is committed.
+
+**Files:**
+- Create: `docs/wrong.md` entry (append-only) if the sweep finds anything
+- Possibly create: a new benchmark in the root module or `bench/`, and a new
+  task appended to this plan
+- Modify: `docs/roadmap.md` only if a sweep finding changes a candidate's gate
+
+**Step 1: Confirm the machine and the gates first.**
+On an idle machine (load average < 1 for the whole run): `make bench-check`
+(the root gate, eight samples, shuffled) — the baselines must be green before
+anything is measured against them. Then run every root benchmark once:
+`make bench` (`go test -run '^$' -bench . -benchmem ./...`).
+
+**Step 2: Inventory the measured (operation × shape) pairs.**
+Read the committed snapshot (`docs/bench/compare-*.json`), the README's shape
+tables, and `testdata/bench/`'s corpus list, and write down which pairs are
+measured today: the twelve-corpus shape family, the gate's
+twitter/citm/canada, small documents, streaming, editing, paths, cold start,
+parallel. The question that found canada-into-struct, `[]float64`,
+citm-into-struct, MarshalIndent and SetPath in the v0.4.0 cycle: "what does a
+caller do that no benchmark does?" (CLAUDE.md).
+
+**Step 3: Inspect before hypothesising.**
+For any candidate pair, check that the shipped API actually supports it
+(contract docs in docs/lld/), and where a performance question arises, read
+the source and then the disassembly (`go test -c -o /tmp/x.test .` +
+`go tool objdump -s 'pkg\.fn' /tmp/x.test`) before writing anything.
+
+**Step 4: Record and decide — commit or stop.**
+Any finding — an unmeasured pair worth a benchmark, a shape that behaves
+unexpectedly, a contract gap — is recorded first: a `docs/wrong.md` entry
+and/or a new benchmark, committed on its own ("docs: record the shape sweep").
+If the sweep finds a pair big enough to chase, a task for it is appended to
+this plan before the candidates below; if it finds nothing, that negative
+result is recorded in the same commit. Candidate selection happens only after
+this commit exists — stop here otherwise.
 
 ---
 

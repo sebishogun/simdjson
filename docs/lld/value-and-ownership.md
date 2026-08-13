@@ -66,7 +66,7 @@ value costs one bracket match rather than a parse (value.go:14-18).
 
 | method | source | returns |
 |---|---|---|
-| `Value.String()` | value.go:164 | the string; no copy when it has no escape (unescape copies into a new string) |
+| `Value.String()` | value.go:164 | the string contents, always a new Go string: clean strings cost one `[]byte`→`string` copy, escaped strings unquote into fresh storage — safe to keep past the document |
 | `Value.StringNoCopy()` | value.go:193 | no-copy view when the string needs no unescaping — see lifetime below |
 | `Value.Int()` | value.go:220 | number as `int64`, via `strconv.ParseInt` with `ParseFloat` fallback; 0 for non-numbers |
 | `Value.Float()` | value.go:236 | number as `float64`, fast path `parseFloat64Fast` then `strconv.ParseFloat`; 0 for non-numbers |
@@ -92,20 +92,27 @@ The distinction is the whole of the lifetime contract:
   happen" (value.go:182-187). A string containing an escape has nothing to
   alias and is unescaped exactly as `String` does, so the method "is never
   wrong, only sometimes no faster" (value.go:189-192).
-- **`Value.String` copies when it must and is safe to keep.** A no-escape
-  string is returned without copying out of the document (value.go:160-163);
-  an escaped one is decoded into a new string. Note the asymmetry with
-  `StringNoCopy`: `String` returns a string built from the document's bytes,
-  which Go strings are immutable over — the underlying document must stay
-  unmodified for the borrowed share, which is the `Parse`-input rule above.
+- **`Value.String` copies, always.** `unquote` returns a fresh Go string in
+  every case: a clean string is one `[]byte`→`string` copy (value.go:268-269),
+  a non-ASCII no-escape string the same copy through `sanitize`
+  (value.go:271-272), and an escaped string is unescaped into fresh storage
+  and converted (value.go:274). The result never aliases the document, so it
+  is safe past the input's lifetime and past `MappedFile.Close`; the only
+  strings that alias input are `StringNoCopy` and `Raw`. The comment on
+  `String` itself — "A string with no escape is returned without copying the
+  bytes out of the document" (value.go:160-163) — is a stale source-doc
+  defect, and the same claim in `Parse`'s comment (simdjson.go:251-252) is
+  stale too. Noted here; not edited in Go.
 - **Decoded strings are owned by the document's `strbuf`**, a growing
   append-only buffer whose chunks are abandoned (never moved) when full, "so a
   string handed out earlier can never be overwritten" (simdjson.go:144-161).
-  It lives on the `Doc`, fresh per parse; reusing it across parses "would hand
-  the next document's bytes to the previous document's strings" (simdjson.go:158-160).
-  The same design covers `[]any` (`anySlab`, simdjson.go:163-171) and boxed
-  floats (`f64buf`, simdjson.go:173-179, and `boxFloat`'s interface layout at
-  simdjson.go:1079-1112).
+  This is the `Decode` path: `decodeStr` interns every string it produces,
+  clean or escaped (simdjson.go:842-861) — distinct from `Value.String`,
+  which never interns. It lives on the `Doc`, fresh per parse; reusing it
+  across parses "would hand the next document's bytes to the previous
+  document's strings" (simdjson.go:158-160). The same design covers `[]any`
+  (`anySlab`, simdjson.go:163-171) and boxed floats (`f64buf`, simdjson.go:173-179,
+  and `boxFloat`'s interface layout at simdjson.go:1079-1112).
 - **`MappedFile` results borrow the mapping.** `Bytes`, `Doc`, `Value.Raw` and
   `Value.StringNoCopy` are valid only until `Close`; the mapped `Bytes` slice
   is read-only and writing to it faults; `Value.String` copies and can outlive
@@ -178,9 +185,9 @@ measures (bench/parallel_curve_test.go; README "Under concurrency").
 
 | result | lifetime | copy? |
 |---|---|---|
-| `Value.String` | document input alive and unmodified | no copy for clean strings; escape-decoded strings are new allocations |
-| `Value.StringNoCopy` / `Value.Raw` | same, and never past `MappedFile.Close` | never |
-| decoded strings (via `Decode` into structs/`any`) | owned by the document's `strbuf` | interned once |
+| `Value.String` | none — always a fresh copy; safe past the document and past `MappedFile.Close` | clean strings: one `[]byte`→`string` copy; escaped strings: unquoted into fresh storage |
+| `Value.StringNoCopy` / `Value.Raw` | document input alive and unmodified; never past `MappedFile.Close` | never |
+| decoded strings (via `Decode` into structs/`any`) | owned by the document's `strbuf` (decodeStr, simdjson.go:842-861) | interned once |
 | `Value` cursors from a whole-document `Doc` | as long as the `Doc` | — |
 | `Value` from `Decoder.Value` / `ForEachLine*` | until the next call / end of callback | — |
 | `MappedFile.Bytes`, `Doc`, `Value.Raw`, `StringNoCopy` | until `Close` | — |
