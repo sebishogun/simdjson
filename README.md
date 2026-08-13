@@ -53,8 +53,13 @@ This page is the shipped technical front page. The deeper record:
   Marshal family, Options, compatibility, RegisterEncoder, structgen.
 - [docs/roadmap.md](docs/roadmap.md) — only still-open, source-backed
   opportunities; measurement-first, nothing promised.
-- [docs/verification.md](docs/verification.md) — the exact gates, the 8.3 %
+- [docs/verification.md](docs/verification.md) — the exact gates, the 8.3%
   noise floor, and the one known `make verify` blocker.
+- [docs/plans/2026-08-13-simdjson-production-design.md](docs/plans/2026-08-13-simdjson-production-design.md)
+  and [docs/plans/2026-08-13-simdjson-production.md](docs/plans/2026-08-13-simdjson-production.md)
+  — the design record and implementation plan for the production work.
+- [AGENTS.md](AGENTS.md), [CLAUDE.md](CLAUDE.md) — the standing briefs:
+  reading order, gates, and the rules that hold every change.
 - [docs/competition.md](docs/competition.md), [docs/cpp-baseline.md](docs/cpp-baseline.md),
   [docs/parallelism.md](docs/parallelism.md), [docs/lazy-paths.md](docs/lazy-paths.md)
   — canonical analysis of the field.

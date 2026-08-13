@@ -6,7 +6,7 @@
 
 **Architecture:** One package (`simdjson`) over the two-stage index; the candidates touch `structural.go`/`scan.go` (chunk base, stage-one kernel), `stream.go`/`stream_prefetch.go` (batch overlap), `path.go` (GetPathTrusted); measurement uses the existing gate (`tools/benchcheck`, `testdata/bench/`), the comparison harness (`bench/`), and the disassembly workflow; evaluation discipline is in `docs/verification.md` and CLAUDE.md.
 
-**Tech Stack:** Go 1.26.5+, `github.com/sebishogun/simd v1.20.0` (kernels), the existing `make` gates, `perf stat -e instructions:u,cycles:u` below the 8.3 % floor.
+**Tech Stack:** Go 1.26.5+, `github.com/sebishogun/simd v1.20.0` (kernels), the existing `make` gates, `perf stat -e instructions:u,cycles:u` below the 8.3% floor.
 
 **Design doc:** `docs/plans/2026-08-13-simdjson-production-design.md`.
 
@@ -16,11 +16,17 @@
 
 - **Tests first.** Write the failing test (differential or contract) before the change; watch it fail; then implement.
 - **Disassemble before hypothesising** about performance: `go test -c -o /tmp/x.test .` + `go tool objdump -s 'pkg\.fn' /tmp/x.test`.
-- **Interleaved A/B, minima, quiet machine** (load < 1 for the whole run); `perf stat -e instructions:u,cycles:u` when a delta is below the 8.3 % floor; never compare across sessions.
+- **Interleaved A/B, minima, quiet machine** (load < 1 for the whole run); `perf stat -e instructions:u,cycles:u` when a delta is below the 8.3% floor; never compare across sessions.
 - **Gates bare, or `set -o pipefail`** — never `make x | tail`.
 - **Outcome rule:** each task ends by either keeping the change (gates green, bench-check green, commit) or deleting it and recording the measurement in docs/wrong.md. No task ends with the code changed and the record unchanged.
 - **Nested-module rule:** no edits to `bench/go.mod`, `tools/go.mod`, `go.mod`/`go.sum`, Makefile, or workflows in this session's scope unless a task says otherwise — the `vet-vs` blocker is documented in docs/verification.md and fixed in its own dedicated change.
 - **Bench gates:** `make bench-check` for the root gate; `make bench-agree` before re-recording baselines; `make bench-update` only with a recorded reason.
+
+**Standing scope:** roadmap candidate 5 — out-of-order streaming completion
+(roadmap.md "Out-of-order streaming completion — held, not promised") — is
+**held, not promised**, and has **no task in this plan**: it needs a measured
+case where one slow record costs more than the reordering machinery, and none
+is recorded. No speculative work on it; nothing below evaluates it.
 
 ---
 

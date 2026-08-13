@@ -34,6 +34,7 @@ items are not shipped code — never describe them as existing.
 4. `docs/roadmap.md`, `docs/verification.md`.
 5. `docs/competition.md`, `docs/cpp-baseline.md`, `docs/parallelism.md`,
    `docs/lazy-paths.md`, `docs/wrong.md`, `testdata/bench/README.md`.
+6. `docs/plans/` — design records and implementation plans.
 
 ## Disassemble first, always
 

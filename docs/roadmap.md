@@ -17,7 +17,7 @@ rebuilt.
 - **Closed** items are listed with their killing measurement; re-opening them
   requires new evidence, recorded in wrong.md first.
 - Every candidate must be evaluated with the repository's own instruments:
-  interleaved minima, `perf stat -e instructions:u,cycles:u` below the 8.3 %
+  interleaved minima, `perf stat -e instructions:u,cycles:u` below the 8.3%
   layout floor, and the disassembly before any hypothesis. See
   [verification.md](verification.md) and CLAUDE.md.
 

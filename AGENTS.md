@@ -61,7 +61,7 @@ are such a snapshot (verified 2026-08-13):
   `go test -c -o /tmp/x.test .` and `go tool objdump -s 'pkg\.fn' /tmp/x.test`.
   Register pressure, bounds checks, inlining and branch layout are visible
   only in the instructions.
-- **The noise floor is 8.3 %** (code layout). A wall-clock delta inside it is
+- **The noise floor is 8.3%** (code layout). A wall-clock delta inside it is
   not evidence. Below it, compare `perf stat -e instructions:u,cycles:u`
   (layout-independent) and read the disassembly.
 - **A/B builds are interleaved in one session**, compared on the minimum,
@@ -79,6 +79,14 @@ are such a snapshot (verified 2026-08-13):
   `vet-vs` — the nested `bench/go.mod` go-directive blocker, documented in
   docs/verification.md; do not fix it by editing dependencies without a task
   that says so.
+- **Releases are a maintainer decision, and never with a known blocker.** The
+  release gates are the root gates green (`go test ./...`, `go test -race
+  ./...`, `go vet ./...`, purego, `make fmt-check`, `make test-tiers`) with
+  the nested-module `vet-vs` blocker resolved; `make bench-check`/`bench-agree`
+  on an idle machine, `make test-cross`, `make fuzz`, and a recorded reason
+  for any baseline move; status/tag/release facts re-verified against README
+  Status, and compatibility and benchmark evidence in hand. No release with
+  a known blocker.
 - **Package/API/ownership rules:** `Parse` borrows the caller's bytes;
   `Parser` results borrow the parser until the next call; streaming `Value`s
   are valid only until the next call; `MappedFile` results until `Close`.

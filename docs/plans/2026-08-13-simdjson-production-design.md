@@ -130,7 +130,7 @@ path by differential (parallel_index.go:13-15). The design is read in
   gate baselines in `testdata/bench/`; the estimator is the minimum of
   shuffled, one-process-per-benchmark samples on an idle machine (README
   "How these were measured"; verification.md).
-- The 8.3 % layout floor and the counter instruments below it are the
+- The 8.3% layout floor and the counter instruments below it are the
   standing rules (verification.md; CLAUDE.md).
 - Rule: no new number enters a canonical doc without a snapshot row or a
   recorded measurement; no measurement result disappears without a wrong.md

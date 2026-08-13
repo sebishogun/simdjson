@@ -157,8 +157,8 @@ recorded in wrong.md.
 | [lld/streaming-and-parallelism](lld/streaming-and-parallelism.md) | Decoder/Encoder/ForEachLine*, batching, staging, prefetch, contracts |
 | [lld/marshal-and-codegen](lld/marshal-and-codegen.md) | Marshal family, Options, compat, RegisterEncoder, structgen |
 | [roadmap](roadmap.md) | only still-open, source-backed opportunities; measurement-first |
-| [verification](verification.md) | exact gate commands, the 8.3 % floor, the bench blocker |
+| [verification](verification.md) | exact gate commands, the 8.3% floor, the bench blocker |
 | [plans/2026-08-13-simdjson-production-design](plans/2026-08-13-simdjson-production-design.md) | product goals, boundaries, release governance |
 | [plans/2026-08-13-simdjson-production](plans/2026-08-13-simdjson-production.md) | the implementation plan for roadmap tasks |
 | [competition](competition.md), [cpp-baseline](cpp-baseline.md), [parallelism](parallelism.md), [lazy-paths](lazy-paths.md), [wrong.md](wrong.md) | canonical analysis and decision record |
-| [testdata/bench/README.md](../testdata/bench/README.md) | gate methodology: thresholds, baselines, the 8.3 % floor |
+| [testdata/bench/README.md](../testdata/bench/README.md) | gate methodology: thresholds, baselines, the 8.3% floor |

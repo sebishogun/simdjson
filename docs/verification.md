@@ -70,7 +70,7 @@ piped exit laundered red runs green (Makefile:107-109) — run gates bare or
 
 ## Performance measurement discipline
 
-- **The noise floor is 8.3 %** — code-layout noise from dead code moving
+- **The noise floor is 8.3%** — code-layout noise from dead code moving
   symbols, measured four ways (wrong.md, "How much of a benchmark is the
   linker"; [testdata/bench/README.md](../testdata/bench/README.md):81-108).
   A wall-clock delta inside it is not evidence in either direction.
