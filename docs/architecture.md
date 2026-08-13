@@ -106,14 +106,14 @@ aliased because the `Kind` constant owns the name (compat.go:26-29).
 ## Ownership and data flow
 
 - `Parse(data)` keeps the caller's `data`; the `Doc` points into it.
-  Navigation never aliases input: `Value.String` returns a fresh copy every
-  time (clean strings one `[]byte`→`string` copy, escaped strings unescaped
-  into fresh storage), and only `StringNoCopy` and `Raw` alias the
-  document's bytes. Strings decoded by `Decode` are interned into the
-  document's `strbuf`, `[]any` backings into `anySlab`, boxed floats into
-  `f64buf` — append-only buffers whose chunks are abandoned, never moved, so
-  handed-out results are stable (simdjson.go:144-179). The full table is in
-  the ownership LLD.
+  `Value.String` never aliases input: it returns a fresh copy every time
+  (clean strings one `[]byte`→`string` copy, escaped strings unescaped
+  into fresh storage). `Value.StringNoCopy` and `Value.Raw` are the two
+  results that alias the document's bytes. Strings decoded by `Decode` are
+  interned into the document's `strbuf`, `[]any` backings into `anySlab`,
+  boxed floats into `f64buf` — append-only buffers whose chunks are
+  abandoned, never moved, so handed-out results are stable (simdjson.go:144-179).
+  The full table is in the ownership LLD.
 - `Parser` reuses its index buffers across documents; a returned `Doc` borrows
   them until the next call (simdjson.go:226-239). A `Parser` is not safe for
   concurrent use.
