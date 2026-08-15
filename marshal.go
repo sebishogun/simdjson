@@ -585,7 +585,27 @@ func encodeUintFn(t reflect.Type) encodeFn {
 			e.buf = appendUint(e.buf, uint64(*(*uint32)(p)))
 			return nil
 		}
+	case reflect.Uintptr:
+		// Read as a uintptr, not through the uint64 fallback below.
+		//
+		// A uintptr is the WORD size, so on a 64-bit build the fallback happens
+		// to be right and on a 32-bit one it reads four bytes past the end of
+		// the field -- emitting whatever follows it in the struct as part of
+		// the number. Not a truncation or a wrong sign: an out-of-bounds read
+		// whose output changes run to run.
+		//
+		// It was invisible because the package could not be COMPILED for a
+		// 32-bit target at all (an untyped math.MaxUint32 overflowed int), so
+		// the lane that would have caught it did not exist. The stdlib-derived
+		// roundtrip test found it within minutes of the lane building:
+		// UintptrStr held 44 and marshaled as 599487055524790316.
+		return func(e *encodeState, p unsafe.Pointer, rv reflect.Value) error {
+			e.buf = appendUint(e.buf, uint64(*(*uintptr)(p)))
+			return nil
+		}
 	}
+	// Uint64 only. Every other width is handled above, and this read is
+	// correct for it on every platform.
 	return func(e *encodeState, p unsafe.Pointer, rv reflect.Value) error {
 		e.buf = appendUint(e.buf, *(*uint64)(p))
 		return nil
@@ -1397,7 +1417,20 @@ func compileStructEncoder(t reflect.Type, addr bool) encodeFn {
 	for i := range fields {
 		f := &fields[i]
 		leaf := f.leaf
-		if !f.simple || f.offset > math.MaxUint32 || len(f.keyComma) > math.MaxUint32 {
+		// Widened to uint64 before the comparison, not compared directly.
+		//
+		// fastField packs the offset and the key length into uint32s, and these
+		// guards are what keep a struct too large for that out of the fast
+		// path. Written against the untyped constant they do not COMPILE on a
+		// 32-bit target: len() is an int, and 4294967295 overflows a 32-bit
+		// int. The package -- and so every consumer of it -- could not be built
+		// for GOARCH=386 at all.
+		//
+		// uint64 says what is meant on both word sizes: does this value fit in
+		// the uint32 it is about to be stored in. On a 32-bit build the answer
+		// is always no-it-fits, which is correct rather than merely convenient.
+		if !f.simple || uint64(f.offset) > math.MaxUint32 ||
+			uint64(len(f.keyComma)) > math.MaxUint32 {
 			leaf = leafNone
 		}
 		fast[i] = fastField{

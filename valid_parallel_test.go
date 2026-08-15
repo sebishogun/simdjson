@@ -24,7 +24,7 @@ func validBoth(t *testing.T, name string, doc []byte) {
 	t.Helper()
 	got := Valid(doc)
 	oldMin := parallelMinBytes
-	parallelMinBytes = 1 << 62
+	parallelMinBytes = neverParallel
 	want := Valid(doc)
 	parallelMinBytes = oldMin
 	if got != want {

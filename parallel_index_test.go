@@ -315,7 +315,7 @@ func BenchmarkParallelScan(b *testing.B) {
 	for _, mode := range []struct {
 		name string
 		min  int
-	}{{"serial", 1 << 62}, {"parallel", 8 << 20}} {
+	}{{"serial", neverParallel}, {"parallel", 8 << 20}} {
 		b.Run("Scan/"+mode.name, func(b *testing.B) {
 			old := parallelMinBytes
 			parallelMinBytes = mode.min
@@ -334,7 +334,7 @@ func BenchmarkParallelScan(b *testing.B) {
 	for _, mode := range []struct {
 		name string
 		min  int
-	}{{"serial", 1 << 62}, {"parallel", 8 << 20}} {
+	}{{"serial", neverParallel}, {"parallel", 8 << 20}} {
 		b.Run("Valid/"+mode.name, func(b *testing.B) {
 			old := parallelMinBytes
 			parallelMinBytes = mode.min
@@ -392,7 +392,7 @@ func TestParallelMasksOnly(t *testing.T) {
 		doc := b.Bytes()
 		got := Valid(doc)
 		old := parallelMinBytes
-		parallelMinBytes = 1 << 62
+		parallelMinBytes = neverParallel
 		want := Valid(doc)
 		parallelMinBytes = old
 		if got != want {

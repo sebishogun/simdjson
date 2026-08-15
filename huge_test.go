@@ -8,8 +8,10 @@ package simdjson
 // panic, on valid JSON, inside the size this is documented to accept.
 
 import (
+	"math"
 	"os"
 	"runtime"
+	"strconv"
 	"strings"
 	"testing"
 )
@@ -105,7 +107,22 @@ func TestOverMaxDocument(t *testing.T) {
 	if os.Getenv("SIMDJSON_HUGE") == "" {
 		t.Skip("set SIMDJSON_HUGE=1; allocates just over 2 GiB")
 	}
-	b := make([]byte, maxDocument+1)
+	// Sized through uint64 and checked against the machine's int.
+	//
+	// maxDocument+1 is 2147483648, which does not fit a 32-bit int -- so
+	// written directly this does not COMPILE on GOARCH=386 and the whole test
+	// package could not be built there. A document one byte over the limit
+	// cannot be expressed on a 32-bit machine at all, which is the honest
+	// reason to skip rather than a reason to hide the test behind a build tag.
+	// A variable, not a const. `int(constant)` is converted at COMPILE time and
+	// is rejected when it does not fit, whatever runtime guard stands above it
+	// -- so a const here still fails to build on 386 even with the skip.
+	overLimit := uint64(maxDocument) + 1
+	if overLimit > uint64(math.MaxInt) {
+		t.Skipf("a %d-byte document cannot be allocated on a %d-bit int", overLimit,
+			strconv.IntSize)
+	}
+	b := make([]byte, int(overLimit))
 	b[0] = '['
 	for i := 1; i < len(b)-1; i++ {
 		b[i] = ' '

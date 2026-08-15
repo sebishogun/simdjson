@@ -50,3 +50,25 @@ jobs:
 
       - name: report the selected tier
         run: go test -run TestConformance -v . 2>/dev/null | head -2 || true
+
+      # A 32-bit lane, and it RUNS rather than only building.
+      #
+      # linux/386 executes natively on an x86-64 runner, so this costs one job
+      # and no emulation. It exists because a whole class of defect is
+      # invisible on a 64-bit machine and this package had one: encodeUintFn
+      # read a uintptr as a uint64, which is accidentally correct when a word
+      # is eight bytes and reads four bytes past the field when it is four. A
+      # uintptr holding 0 marshaled as 16045690981097406464 -- the next struct
+      # field, read as the high half.
+      #
+      # It survived because the package could not be COMPILED here at all: an
+      # untyped math.MaxUint32 overflowed a 32-bit int, so this lane did not
+      # exist to fail. That is the argument for the lane: a target you cannot
+      # build for is a target whose bugs you cannot see.
+      - name: linux/386 (32-bit, native)
+        env:
+          GOOS: linux
+          GOARCH: '386'
+        run: |
+          go build ./...
+          go test -count=1 -timeout 300s ./...

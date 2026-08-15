@@ -25,6 +25,7 @@ import (
 	"strings"
 	"testing"
 	"time"
+	"unsafe"
 )
 
 type T struct {
@@ -1297,7 +1298,30 @@ var unmarshalTests = []struct {
 	},
 }
 
+// skipOn32BitUintptr skips a test whose fixture carries uintptr values that a
+// 32-bit machine cannot hold.
+//
+// The `All` fixture below is the standard library's, and it stores uintptr
+// values like 4711215571910262796 -- 62 bits. On a 32-bit target those do not
+// fit, and this package's decoder correctly refuses them with "cannot
+// unmarshal number ... into ... type uintptr". The library is right and the
+// fixture is 64-bit; changing the fixture would make these tests stop matching
+// the upstream ones they are derived from, which is their whole value.
+//
+// A skip that names the reason, not a build tag: a build tag would hide that
+// the 32-bit lane covers less, and the lane exists precisely to find what
+// differs there.
+func skipOn32BitUintptr(t *testing.T) {
+	t.Helper()
+	if unsafe.Sizeof(uintptr(0)) < 8 {
+		t.Skipf("the upstream All fixture stores 62-bit uintptr values, which a "+
+			"%d-bit uintptr cannot hold; this package correctly refuses them here",
+			unsafe.Sizeof(uintptr(0))*8)
+	}
+}
+
 func TestMarshal(t *testing.T) {
+	skipOn32BitUintptr(t)
 	b, err := Marshal(allValue)
 	if err != nil {
 		t.Fatalf("Marshal error: %v", err)
@@ -1422,6 +1446,7 @@ func equalError(a, b error) bool {
 }
 
 func TestUnmarshal(t *testing.T) {
+	skipOn32BitUintptr(t)
 	for _, tt := range unmarshalTests {
 		t.Run(tt.Name, func(t *testing.T) {
 			in := []byte(tt.in)

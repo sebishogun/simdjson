@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"math/rand/v2"
 	"reflect"
+	"runtime"
 	"strings"
 	"testing"
 
@@ -192,7 +193,20 @@ func toAny(v Value) any {
 // simd exports the number now, so the mirror is asserted rather than
 // remembered.
 func TestKernelScanMinMatchesSimd(t *testing.T) {
-	if got := simd.KernelThreshold("JSONCopyRun"); got != kernelScanMin {
+	got := simd.KernelThreshold("JSONCopyRun")
+	if got == 0 {
+		// No kernel for this architecture, so there is no threshold to mirror.
+		// simd reports 0, and comparing that against a hardcoded 32 fails on
+		// every scalar-only target -- which is a test about a platform, not
+		// about drift between the two numbers.
+		//
+		// A skip and not a pass: on a platform with a kernel this test is the
+		// only thing holding the two numbers together, and saying so keeps the
+		// difference visible.
+		t.Skipf("simd has no JSONCopyRun kernel on %s/%s, so there is no "+
+			"threshold to mirror", runtime.GOOS, runtime.GOARCH)
+	}
+	if got != kernelScanMin {
 		t.Fatalf("kernelScanMin is %d; simd.KernelThreshold(JSONCopyRun) is %d — "+
 			"one of the two moved without the other", kernelScanMin, got)
 	}

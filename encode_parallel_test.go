@@ -26,7 +26,7 @@ func forceParallelMarshal(t *testing.T) {
 // serialMarshal runs the same encode with the arm disarmed.
 func serialMarshal(v any, o Options) ([]byte, error) {
 	oldMin := parallelMarshalMin
-	parallelMarshalMin = 1 << 62
+	parallelMarshalMin = neverParallel
 	defer func() { parallelMarshalMin = oldMin }()
 	return o.Marshal(v)
 }
@@ -206,7 +206,7 @@ func BenchmarkParallelMarshal(b *testing.B) {
 	for _, mode := range []struct {
 		name string
 		min  int
-	}{{"serial", 1 << 62}, {"parallel", 0}} {
+	}{{"serial", neverParallel}, {"parallel", 0}} {
 		b.Run(mode.name, func(b *testing.B) {
 			old := parallelMarshalMin
 			if mode.min != 0 {

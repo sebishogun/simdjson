@@ -2587,3 +2587,51 @@ symbols down to 75, and a probe binary 191,704 bytes smaller. The 75
 that remain are the alias types (`RawMessage`, `Marshaler`, the error
 types), which have to stay: a caller's structs name them, and a defined
 type would not be the same type.
+
+## A uintptr read as a uint64, and the lane that could not exist to catch it
+
+`encodeUintFn` switched on the field's kind and handled `Uint`, `Uint8`,
+`Uint16` and `Uint32` explicitly. `Uintptr` fell through to the default:
+
+    return func(e *encodeState, p unsafe.Pointer, rv reflect.Value) error {
+        e.buf = appendUint(e.buf, *(*uint64)(p))
+        return nil
+    }
+
+A `uintptr` is the WORD size. On a 64-bit build that read is accidentally
+correct. On a 32-bit one it reads **four bytes past the end of the field** and
+emits whatever follows it in the struct as the high half of the number. Not a
+truncation, not a wrong sign — an out-of-bounds read whose output changes run to
+run.
+
+Measured, with the fix reverted, on `GOARCH=386`:
+
+| Field | Value | Encoded as |
+|---|---|---|
+| `P uintptr` followed by `Next uint32 = 0xDEADBEEF` | `0` | `16045690981097406464` (`0xDEADBEEF00000000`) |
+| the stdlib-derived `StringTag.UintptrStr` | `44` | `599487055524790316` |
+
+**Why it survived.** The package could not be compiled for a 32-bit target at
+all. `compileStructEncoder` wrote
+
+    if !f.simple || f.offset > math.MaxUint32 || len(f.keyComma) > math.MaxUint32 {
+
+and `len()` is an `int`, so the untyped constant 4294967295 overflowed a 32-bit
+int and `GOARCH=386 go build ./...` failed before any test could run. The lane
+that would have caught the encoder bug did not exist — and, because this module
+is a dependency of others, neither could theirs: simdlogs listed `386` in its
+own cross-build matrix, so it was asserting a platform through a job that could
+never pass.
+
+Fixed by widening the guards through `uint64` (which says what is meant on both
+word sizes: does this value fit the `uint32` it is about to be stored in), by
+replacing `1 << 62` test sentinels with `math.MaxInt`, and by reading a
+`uintptr` as a `uintptr`. `TestUintptrIsEncodedAtItsOwnWidth` pins it and runs
+everywhere; on 64-bit it passes either way, which is the point — it is there so
+the 32-bit lane has something to fail on. CI now builds *and runs* linux/386
+natively.
+
+**The shape.** A target you cannot build for is a target whose bugs you cannot
+see, and "we do not support 32-bit" was never a decision anybody took — it was
+a compile error nobody had hit, because nobody had tried. Two of the four
+repositories that depend on this one claimed the platform in CI regardless.

@@ -19,7 +19,7 @@ func indentBoth(t *testing.T, name string, doc []byte, prefix, indent string) {
 	parallelMinBytes = 1
 	var got bytes.Buffer
 	gErr := Indent(&got, doc, prefix, indent)
-	parallelMinBytes = 1 << 62
+	parallelMinBytes = neverParallel
 	var want bytes.Buffer
 	wErr := Indent(&want, doc, prefix, indent)
 	parallelMinBytes = old

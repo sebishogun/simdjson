@@ -40,7 +40,7 @@ func unmarshalBoth[T any](t *testing.T, name string, doc []byte) {
 	gErr := Unmarshal(doc, &got)
 	var want []T
 	oldMin := parallelMinBytes
-	parallelMinBytes = 1 << 62
+	parallelMinBytes = neverParallel
 	wErr := Unmarshal(doc, &want)
 	parallelMinBytes = oldMin
 	if (gErr == nil) != (wErr == nil) || (gErr != nil && gErr.Error() != wErr.Error()) {
@@ -118,7 +118,7 @@ func TestUnmarshalParallelMatchesSerial(t *testing.T) {
 		t.Fatal(err)
 	}
 	oldMin := parallelMinBytes
-	parallelMinBytes = 1 << 62
+	parallelMinBytes = neverParallel
 	if err := Unmarshal(doc, &preSerial); err != nil {
 		t.Fatal(err)
 	}

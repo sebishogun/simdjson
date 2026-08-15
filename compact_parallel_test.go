@@ -19,7 +19,7 @@ func compactBoth(t *testing.T, name string, doc []byte) {
 	parallelMinBytes = 1
 	var got bytes.Buffer
 	gErr := Compact(&got, doc)
-	parallelMinBytes = 1 << 62
+	parallelMinBytes = neverParallel
 	var want bytes.Buffer
 	wErr := Compact(&want, doc)
 	parallelMinBytes = old

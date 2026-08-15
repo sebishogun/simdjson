@@ -26,7 +26,7 @@ func parseBoth(t *testing.T, name string, doc []byte) {
 	t.Helper()
 	gDoc, gErr := Parse(doc)
 	oldMin := parallelMinBytes
-	parallelMinBytes = 1 << 62
+	parallelMinBytes = neverParallel
 	wDoc, wErr := Parse(doc)
 	parallelMinBytes = oldMin
 	if (gErr == nil) != (wErr == nil) || (gErr != nil && gErr.Error() != wErr.Error()) {
