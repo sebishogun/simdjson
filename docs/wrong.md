@@ -2635,3 +2635,45 @@ natively.
 see, and "we do not support 32-bit" was never a decision anybody took — it was
 a compile error nobody had hit, because nobody had tried. Two of the four
 repositories that depend on this one claimed the platform in CI regardless.
+
+## The excess array element that encoding/json never looks at
+
+`FuzzUnmarshalAgainstStdlib` failed on a seed the fuzz cache had kept:
+
+	{"Arr":[0,0,0,""]}   into  struct { Arr [3]int }
+	  simdjson  json: cannot unmarshal string into Go struct field wide.arr of type int
+	  stdlib    <nil>
+
+Both produce `[0 0 0]`. Only the error differs, and ours is the wrong one:
+encoding/json passes an INVALID `reflect.Value` for elements past the Go
+array's length, which its decoder reads as "check the syntax, assign nothing"
+(decode.go, the array case). The excess is never type-checked, so a string in
+the fourth slot of a `[3]int` is not an error.
+
+The general `compileArray` path had this right -- `validateValue` when the
+decode is the document's only walk, `skipValue` otherwise. `compileLeafArray`,
+the scalar fast path that `[3]int` actually takes, called the element decoder
+into a scratch slot under a mutex. Its own doc comment said "Semantics are
+compileArray's exactly -- excess parsed into a scratch slot and discarded", and
+compileArray does not do that; the sentence describes the bug and calls it
+agreement.
+
+The fix is the two lines from the general path, and it deletes the scratch slot
+and its `sync.Mutex` with them -- a lock on a decode path, reachable only by a
+document that overflows a fixed array, now reachable by nothing.
+
+**The seed lived in the fuzz CACHE, not in `testdata/fuzz/`.** So `go test
+./...` was green, `make verify` was green, and only an explicit `-fuzz` run saw
+it -- the run people do least often, and the one a release is gated on. It is
+committed to `testdata/` now, which makes it part of every ordinary test run.
+Second time today a real defect was found sitting in a fuzz cache; the other
+was a gate red on a NON-defect, which is the same failure of the same
+mechanism from the other side.
+
+One mutation stayed green and is worth writing down rather than fixing:
+replacing `validateValue` with `skipValue` in the strict branch changes
+nothing any test can see, because the index pass has already validated the
+document by the time the decoder runs. Malformed excess -- `[0,0,0,tru]`,
+`[0,0,0,01]`, `[0,0,0,"a`, `[0,0,0,]` -- is caught identically to stdlib either
+way. The branch exists for the configuration where the decode is the only walk,
+and nothing in the suite exercises that configuration through this path.

@@ -274,12 +274,9 @@ func compileLeafSlice(t, elem reflect.Type, inner decodeFn, esize uintptr) decod
 // [2]float64, 1.1 million times in canada.json. Leaf elements cannot nest, so
 // the loop just parses values and looks at the byte after each one: the index
 // has already proved the brackets balance, and the ']' is simply there to be
-// found. Semantics are compileArray's exactly — excess parsed into a scratch
-// slot and discarded, missing zeroed, null untouched — under the same
-// differential.
+// found. Semantics are compileArray's exactly — excess WALKED and discarded,
+// missing zeroed, null untouched — under the same differential.
 func compileLeafArray(t, elem reflect.Type, inner decodeFn, esize uintptr, n int) decodeFn {
-	scratch := reflect.New(elem).UnsafePointer()
-	var scratchMu sync.Mutex
 	return func(p unsafe.Pointer, d *Doc, i int) (int, error) {
 		data := d.data
 		if data[i] == 'n' {
@@ -316,14 +313,31 @@ func compileLeafArray(t, elem reflect.Type, inner decodeFn, esize uintptr, n int
 			var err error
 			if k < n {
 				next, err = inner(unsafe.Add(p, uintptr(k)*esize), d, j)
+			} else if d.strictSkip {
+				// Excess is WALKED, not decoded -- the same two lines the
+				// general compileArray path uses.
+				//
+				// It used to decode into a scratch slot, under a mutex, and
+				// that type-checks a value encoding/json never looks at:
+				// `{"arr":[0,0,0,""]}` into [3]int gave stdlib no error and
+				// this decoder "cannot unmarshal string into ... of type int",
+				// with both producing the identical [0 0 0]. encoding/json
+				// passes an invalid reflect.Value for the excess, which means
+				// "check the syntax, assign nothing" (decode.go's array case).
+				//
+				// The comment above this function claimed "semantics are
+				// compileArray's exactly -- excess parsed into a scratch slot
+				// and discarded", and compileArray does not do that. Found by
+				// FuzzUnmarshalAgainstStdlib, which is the differential this
+				// package holds itself to; the seed lived in the fuzz cache,
+				// so `go test ./...` was green.
+				//
+				// The scratch slot and its lock go with it: a mutex on a
+				// decode path, only ever reached by a document that overflows
+				// a fixed array, now reached by nothing.
+				next, err = d.validateValue(j)
 			} else {
-				// Excess is parsed and discarded. The scratch slot keeps the
-				// leaf decoders' pointer contract; one lock guards the rare
-				// case, and concurrent decoders of the same type only meet
-				// here when a document actually overflows the array.
-				scratchMu.Lock()
-				next, err = inner(scratch, d, j)
-				scratchMu.Unlock()
+				next, err = d.skipValue(j)
 			}
 			if err != nil {
 				if !saveable(err) {
