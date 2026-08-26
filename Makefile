@@ -10,26 +10,62 @@
 GO ?= go
 DOCKER ?= docker
 
-.PHONY: all verify test test-race test-tiers test-purego test-cross fuzz bench fmt fmt-check vet
+.PHONY: all verify test test-nested test-race test-tiers test-purego test-cross test-huge fuzz bench fmt fmt-check vet
 
 all: verify ## The default
 
-verify: fmt-check vet vet-vs test test-race test-tiers test-purego ## Everything short of the cross lane and the gate
+# vet-v2 is IN this list, and the reason is a shape found three rounds running:
+# a target that exists, is .PHONY, and is documented, but that no gate list
+# runs. It was `bench-vs-test` one round; it was `vet-v2` the next one over.
+# Measured — a gofmt-clean undefined identifier planted in bench/jsonv2_test.go:
+#
+#	make vet-vs   RC=0    make vet        RC=0
+#	make vet      RC=0    make fmt-check  RC=0
+#	make test-nested RC=0    make vet-v2  RC=2
+#
+# so before this line the one file in the repository behind a GOEXPERIMENT
+# build tag was compiled by nothing a committer runs. vet-v2 sits immediately
+# after vet-vs so it fails in seconds rather than after the race and tier lanes.
+verify: fmt-check vet vet-vs vet-v2 test test-nested test-race test-tiers test-purego ## Everything short of the cross lane and the gate
+
+# -timeout on every one of these and -count=1 wherever the cache could answer
+# for them. `make verify` was observed printing "(cached)"; the comment above
+# test-nested has said since the round that added it that no test or build
+# command in this repository is allowed to run unbounded, and four targets in
+# this file then did.
+TEST_TIMEOUT ?= 600s
+RACE_TIMEOUT ?= 1200s
 
 test: ## Run the suite
-	$(GO) test ./...
+	$(GO) test -count=1 -timeout $(TEST_TIMEOUT) ./...
+
+# bench/ and tools/ are separate modules, so `go test ./...` from the root
+# reaches neither. The cross-library conformance fixtures (bench/crosslib_test.go
+# and friends) and the chart mapper's gates (tools/benchchart) live there, and a
+# test no target runs is a test that does not run — a sibling repo shipped a
+# decoder with zero happy-path coverage exactly that way.
+#
+# -count=1 because a gate that can be served from the test cache is a gate
+# that can pass without running: all three packages here came back "(cached)"
+# on a tree whose tests had never been run in this checkout. -timeout because
+# no test or build command in this repository is allowed to run unbounded.
+NESTED_TIMEOUT ?= 600s
+
+test-nested: ## Tests of the nested bench/ and tools/ modules
+	cd bench && $(GO) test -count=1 -timeout $(NESTED_TIMEOUT) ./...
+	cd tools && $(GO) test -count=1 -timeout $(NESTED_TIMEOUT) ./...
 
 test-race: ## The suite under the race detector
-	$(GO) test -race ./...
+	$(GO) test -race -count=1 -timeout $(RACE_TIMEOUT) ./...
 
 test-tiers: ## Once per instruction-set tier simd.go can dispatch to
 	@for t in scalar sse2 avx2 avx512; do \
 		printf '%-10s ' "$$t"; \
-		GOSIMD=$$t $(GO) test -count=1 ./... || exit 1; \
+		GOSIMD=$$t $(GO) test -count=1 -timeout $(TEST_TIMEOUT) ./... || exit 1; \
 	done
 
 test-purego: ## Against simd.go's portable reference
-	$(GO) test -count=1 -tags purego ./...
+	$(GO) test -count=1 -timeout $(TEST_TIMEOUT) -tags purego ./...
 
 # The tests skipped by -short are the ones that build nine megabyte documents
 # or twenty thousand stream records. They are worth their seconds on a real
@@ -42,6 +78,38 @@ test-cross: ## arm64, s390x and ppc64le under docker + qemu
 			-e GOFLAGS=-buildvcs=false -e CGO_ENABLED=0 golang:1.26 \
 			sh -c 'go test -short -vet=off -timeout 1200s ./...' || exit 1; \
 	done
+
+# THE MULTI-GIGABYTE LANE. Maintainer-only, run by hand, and NEVER a
+# prerequisite of `verify` or of anything `verify` reaches.
+#
+# `huge_test.go`'s three SIMDJSON_HUGE tests and `bench/huge_test.go`'s four
+# `-huge` tests were reachable only by someone who read docs/verification.md
+# and reconstructed the flags. That is not safety, it is obscurity: the person
+# who eventually wants them types a `go test` by hand, and a bare `go test` on
+# a lane that allocates about 16 GiB is exactly how this machine's OOM killer
+# came to take the desktop (CLAUDE.md, docs/wrong.md).
+#
+# So the flags are written down once, with the cap attached. GOMEMLIMIT makes
+# the Go GC fight rather than grow; `ulimit -v` is the hard backstop that kills
+# the test binary instead of the session; `timeout` bounds the wall clock. Read
+# HUGE_MEM_KB against the machine's RAM before running it -- the default is
+# 24 GiB of address space, which is a cap, not a recommendation.
+HUGE_MEM_KB     ?= 25165824
+HUGE_MEMLIMIT   ?= 18GiB
+HUGE_WALL       ?= 3600
+HUGE_GO_TIMEOUT ?= 3300s
+HUGE_BYTES      ?= 1e9
+
+test-huge: ## The 16 GiB lane, by hand, capped. Never in verify. Read HUGE_MEM_KB first.
+	@echo "test-huge allocates about 16 GiB. cap: ulimit -v $(HUGE_MEM_KB) KiB, GOMEMLIMIT=$(HUGE_MEMLIMIT), timeout $(HUGE_WALL)s"
+	( ulimit -v $(HUGE_MEM_KB); \
+	  SIMDJSON_HUGE=1 GOMEMLIMIT=$(HUGE_MEMLIMIT) timeout $(HUGE_WALL) \
+	  $(GO) test -count=1 -timeout $(HUGE_GO_TIMEOUT) \
+	    -run 'TestBracketStackOverflow|TestPositionAtMaxDocument|TestOverMaxDocument' . )
+	cd bench && ( ulimit -v $(HUGE_MEM_KB); \
+	  GOMEMLIMIT=$(HUGE_MEMLIMIT) timeout $(HUGE_WALL) \
+	  $(GO) test -count=1 -timeout $(HUGE_GO_TIMEOUT) -run 'TestHuge' \
+	    -huge -huge-bytes $(HUGE_BYTES) . )
 
 # ---------------------------------------------------------------- performance
 #
@@ -63,7 +131,7 @@ BENCH_BASELINE = testdata/bench/$(shell $(GO) env GOARCH).txt
 BENCH_COUNT   ?= 8
 BENCH_OUT     ?= /tmp/simdjson-bench-$(shell $(GO) env GOARCH).txt
 
-.PHONY: bench-run bench-check bench-update bench-agree bench-vs bench-vs-test bench-suite bench-charts bench-all vet-vs
+.PHONY: bench-run bench-check bench-update bench-agree bench-vs bench-vs-test bench-suite bench-charts bench-all vet-vs vet-v2
 
 bench-run: ## Run the gate benchmarks and write the raw output
 	$(GO) test -run '^$$' -bench 'BenchmarkGate' -count $(BENCH_COUNT) -shuffle=on . > $(BENCH_OUT)
@@ -109,9 +177,16 @@ FUZZTIME ?= 60s
 # have stopped it either.
 #
 # FUZZ_LIST so a single fuzzer can be run at length: make fuzz FUZZ_LIST=FuzzSetPath FUZZTIME=10m
+# Fourteen, not ten. FuzzAppendIntMatchesStrconv, FuzzRenderMatchesStdlib,
+# FuzzSchubfachAgainstStrconv and FuzzSetPath exist in the tree and were in no
+# list -- FuzzSetPath is named in this file's own example line below. A fuzz
+# target nothing runs is a fuzz target that does not exist.
+# TestEveryFuzzTargetIsInTheFuzzList holds the two sides together.
 FUZZ_LIST ?= FuzzAgainstStdlib FuzzUnmarshalAgainstStdlib FuzzMarshalAgainstStdlib \
              FuzzTextOpsAgainstStdlib FuzzDecoderAgainstStdlib FuzzTokenAgainstStdlib \
-             FuzzWindowElements FuzzWindowObject FuzzValidUTF8Gate FuzzParseFloatFast
+             FuzzWindowElements FuzzWindowObject FuzzValidUTF8Gate FuzzParseFloatFast \
+             FuzzAppendIntMatchesStrconv FuzzRenderMatchesStdlib \
+             FuzzSchubfachAgainstStrconv FuzzSetPath
 
 fuzz: ## Fuzz each differential against encoding/json for FUZZTIME each
 	@fail=0; \
@@ -162,8 +237,20 @@ bench-charts: ## Render the figures from the latest snapshot
 
 bench-all: bench-suite bench-charts ## Full measurement plus render
 
-bench-vs-test: ## The agreement checks: do the libraries produce the same bytes
-	cd bench && $(GO) test ./...
+# The agreement checks that live in bench/. This was a byte-identical copy of
+# test-nested's first line and appeared in no gate list, which is how the
+# cross-library conformance fixture came to run under a target nobody ran.
+# `make verify` reaches these tests through test-nested; this target is the
+# hand-run shortcut for the bench module alone, and carries the same flags so
+# the two cannot drift into meaning different things.
+bench-vs-test: ## The agreement checks in bench/ alone (verify runs them via test-nested)
+	cd bench && $(GO) test -count=1 -timeout $(NESTED_TIMEOUT) ./...
+
+# bench/jsonv2_test.go is behind //go:build goexperiment.jsonv2, so no ordinary
+# gate COMPILES it: an API drift in encoding/json/v2 shows up whenever somebody
+# next runs bench-v2, which may be months. This vets it for the cost of a vet.
+vet-v2: ## Vet the bench module with the jsonv2 experiment on
+	cd bench && GOEXPERIMENT=jsonv2 $(GO) vet ./...
 
 vet-vs: ## go vet the comparison module
 	cd bench && $(GO) vet ./...

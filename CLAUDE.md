@@ -302,14 +302,24 @@ fuzzers — never by inspection.
 
 ## Verification and release gates
 
-`go test ./...`, `go test -race ./...`, `go vet ./...`, `go test -count=1
--tags purego ./...`, `make fmt-check`, `make test-tiers` (scalar/sse2/avx2/
-avx512), `make fuzz`, `make bench-check` on an idle machine, `make test-cross`
-(manual qemu lane). `make verify` currently stops at `vet-vs`: the nested
-`bench/go.mod` go-directive blocker documented in `docs/verification.md` —
-do not fix it by editing dependencies outside a task that says so. Releases
-are a maintainer decision after the gates: `make bench-check`/`bench-agree`,
-`make test-cross`, `make fuzz`, and a recorded reason for any baseline move.
+`make verify` is the list, and the list is `fmt-check vet vet-vs vet-v2 test
+test-nested test-race test-tiers test-purego` (Makefile:29). Every one of them
+carries a `-timeout` and every one that could be answered from the test cache
+carries `-count=1`. Add `make fuzz`, `make bench-check` on an idle machine and
+`make test-cross` (manual qemu lane) for a release. Releases are a maintainer
+decision after the gates: `make bench-check`/`bench-agree`, `make test-cross`,
+`make fuzz`, and a recorded reason for any baseline move.
+
+**A target that exists and is in no gate list is a target that does not run.**
+It has now happened three rounds running — `bench-vs-test`, then `vet-v2` —
+and both times the target was `.PHONY`, documented in `docs/verification.md`,
+and named in neither `verify:` nor this file. If you add a target that checks
+something, add it to `verify` in the same commit, and prove it by planting a
+failure. `make test-huge` is the one deliberate exception: it allocates about
+16 GiB and is a prerequisite of nothing.
+
+The former `vet-vs` go-directive blocker cleared when `bench/go.mod` was tidied
+for go 1.26.5; the blocked period is recorded in `docs/verification.md`.
 
 ## Documentation rules
 
@@ -318,3 +328,26 @@ roadmap/plans. Do not duplicate volatile benchmark tables; link the canonical
 ones. New exported surfaces ship with a contract document in `docs/lld/` and
 a verification entry. Every exact API/release/limit claim is source-backed;
 a claim that cannot be sourced does not go in.
+
+## Production task management
+
+- **Local authority.** `docs/roadmap.md` is canonical; the ledger at
+  `docs/plans/2026-08-24-simdjson-v1-readiness.md` is the only staging area;
+  `docs/wrong.md` is the only record of rejections. The family index at
+  `github.com/sebishogun/simd`'s
+  `docs/plans/2026-08-24-simd-family-production-readiness.md` is a link
+  collection and never overrides local truth; it never duplicates per-task
+  status.
+- **One task ID at a time.** Work executes one task at a time by its ID from
+  the local ledger (for example `JSON-V1-04`). A session touching
+  implementation work names its task ID in its first message; without one it
+  touches no implementation files.
+- **State transitions.** Seven states
+  (`open/staged/in-progress/blocked/evidence-complete/shipped/rejected`); a
+  transition is an edit in the local ledger (plus the changelog or
+  `docs/wrong.md` for `shipped`/`rejected`); `rejected` is terminal without a
+  documented reopen condition; historical task text and IDs are never edited
+  for status.
+- **Gate rule.** Before any commit: the gate set from `docs/verification.md`
+  (`make verify` plus the release gates), run bare with explicit timeouts; a
+  hung test binary is a leak alarm, not a retry candidate.

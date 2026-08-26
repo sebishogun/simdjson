@@ -27,8 +27,13 @@ func BenchmarkMarshalIndentRow(b *testing.B) {
 	if string(got) != string(want) {
 		b.Fatalf("outputs differ at %d vs %d bytes", len(got), len(want))
 	}
+	// `indent/` SAYS WHICH OPERATION THIS IS. Without it every row here is
+	// `BenchmarkMarshalIndentRow/<lib>`, which the chart mapper reads as the
+	// same cell as `BenchmarkMarshalStruct/<lib>` — a plain marshal — and one
+	// of the two wins on run order. It drew stdlib at 9.6394x when the
+	// like-for-like number is 3.4183x. See tools/benchchart/map.go.
 	run := func(name string, f func() ([]byte, error)) {
-		b.Run(name, func(b *testing.B) {
+		b.Run("indent/"+name, func(b *testing.B) {
 			out, err := f()
 			if err != nil {
 				b.Fatal(err)

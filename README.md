@@ -54,7 +54,8 @@ This page is the shipped technical front page. The deeper record:
 - [docs/roadmap.md](docs/roadmap.md) — only still-open, source-backed
   opportunities; measurement-first, nothing promised.
 - [docs/verification.md](docs/verification.md) — the exact gates, the 8.3%
-  noise floor, and the one known `make verify` blocker.
+  noise floor, and the record of the `vet-vs` blocker that was cleared on
+  2026-08-22.
 - [docs/plans/2026-08-13-simdjson-production-design.md](docs/plans/2026-08-13-simdjson-production-design.md)
   and [docs/plans/2026-08-13-simdjson-production.md](docs/plans/2026-08-13-simdjson-production.md)
   — the design record and implementation plan for the production work.
@@ -105,7 +106,7 @@ past the front:
 |---|---:|---:|---:|
 | early, at the front | 0.05 µs | 0.05 µs | 168 µs |
 | late, at the back | 412 µs | 778 µs | **231 µs** |
-| every item's score | 1,539 µs | 1,435 µs | **593 µs** |
+| every item's score | 1,538 µs | 1,435 µs | **593 µs** |
 
 ### `encoding/json` drop-in
 
@@ -136,8 +137,8 @@ For types you own, `tools/structgen` emits the straight-line code at build time:
 ```
 
 The generated file registers itself via `RegisterEncoder`; `Marshal` then uses
-it for that type everywhere it appears — top level, struct fields, slice
-elements, map values. Output is byte-identical to the reflect path, which the
+it for that type everywhere it appears — top level, struct fields, slice and
+array elements, map values, pointer targets and inside an interface. Output is byte-identical to the reflect path, which the
 generator's own differential asserts. It declines any type it cannot encode
 exactly — maps, pointer-to-pointer fields, interfaces, `[]byte`, embedded fields, tag options,
 types with their own `MarshalJSON` — and a declined type keeps the reflect
@@ -210,7 +211,7 @@ in the same process on the same bytes; [bench/](bench) is the harness.
 | | this | fastjson | minio | |
 |---|---|---|---|---|
 | twitter, 0.63 MB | **198 µs** | 239 µs | 305 µs | **1.21×** |
-| citm, 1.73 MB | **548 µs** | 695 µs | 655 µs | **1.20×** |
+| citm, 1.73 MB | **548 µs** | 695 µs | 655 µs | **1.19×** |
 | canada, 2.25 MB | **1,136 µs** | 1,822 µs | 5,504 µs | **1.60×** |
 
 `Scan` on the same three documents is 50 / 194 / 331 µs. It is a different
@@ -276,12 +277,12 @@ first measurement bought; Marshal small is the generated-encoder row
 (`tools/structgen`), now the row's best, and Marshal large is level with
 goccy at 3.3%, ours in front. Everything else in the
 column beats every library except goccy at every size. citm is goccy's row, cut
-from 41% to 22% by the one-walk integer parse (segmentio's 1,388 MB/s now
-trails our 1,463): tiny objects of small integers, where a hand-tuned
+from 41% to 16% by the one-walk integer parse (segmentio's 1,410 MB/s now
+trails our 1,537): tiny objects of small integers, where a hand-tuned
 scanner pays less per token than this design's index amortizes. An index-free prototype measured
 4–5× slower on every corpus, and the entry in [`wrong.md`](docs/wrong.md)
 has the numbers. jsoniter and segmentio trail everywhere else measured —
-191 and 404 MB/s on canada, 213 and 484 on the `[]float64` — and both are
+192 and 409 MB/s on canada, 217 and 489 on the `[]float64` — and both are
 in the harness under stdlib-compatible configurations.
 
 **Out of Go values**:
@@ -356,7 +357,7 @@ throughout.
 | `Indent` | 1,210 | 1,227 | 599 | **2.0–3.3×** |
 
 `Valid` is at or ahead of sonic on all twelve corpus shapes — past the
-noise floor on eleven (2.1× on twitter, 2.5× on apache_builds, 1.9–2.2×
+noise floor on eleven (2.1× on twitter, 2.6× on apache_builds, 1.9–2.2×
 across the small-document shapes) and statistically level on the twelfth.
 Three kernels carry it: stage one's quote parity by carry-less multiply
 (`simd` v1.11.0), the grammar walk fused into one scalar routine over the
@@ -367,10 +368,12 @@ no mask buffers written or read. That fusion is what closed gsoc-2018,
 3.3 MB of escape-heavy strings and the last shape sonic held (1.43×, the
 measured price of the staged design): one pass now answers it 32% faster
 than the staged pipeline it replaces. A density probe routes
-number-dominated documents (canada is 94% number bytes) to the descent
-walk instead, which pays nothing per block between one number and the
-next; docs/wrong.md holds that measurement, alongside every rejected
-step on the way here.
+number-dominated documents to the descent walk instead, which pays
+nothing per block between one number and the next. The probe reads the
+first 2 KB and canada's head is 94% digits, number punctuation, commas
+and brackets; end to end the document is 90% number bytes.
+docs/wrong.md holds that measurement, alongside every rejected step on
+the way here.
 
 **Under concurrency** — aggregate throughput, every goroutine decoding its
 own twitter into its own struct (the many-requests server shape in
@@ -397,7 +400,7 @@ sonic's 268× is its JIT compiling the fresh type — the cost Pretouch
 warm-ups hide; ours is a table build, and structgen'd types pay nothing at
 all.
 
-**Streaming**, 50,000 newline-delimited records, 6.5 MB:
+**Streaming**, 50,000 newline-delimited records, 4.07 MB:
 
 | | this | goccy | sonic | encoding/json |
 |---|---|---|---|---|
@@ -482,7 +485,7 @@ once. Reading `items.N.score` for N across a 10,000-item document:
 |---|---|---|---|
 | 1 | 0.09 µs | 168 µs | gjson ~2,000× |
 | 10 | 1,934 µs | **448 µs** | **4.3×** |
-| 100 | 20,359 µs | **3,072 µs** | **6.6×** |
+| 100 | 20,358 µs | **3,072 µs** | **6.6×** |
 | 1,000 | 205 ms | **30.0 ms** | **6.8×** |
 
 The crossover is between one and ten queries. Both are quadratic — gjson
@@ -598,14 +601,76 @@ Every row in the tables above, drawn. Ratio is time ÷ this library's time on
 the same bytes; the dashed line is 1.0, so bars below it are rows another
 library wins — and they are all here, because a chart that only shows the
 winning side is a sales pitch. The throughput charts carry the same rows in
-MB/s. All figures are reproducible from the committed snapshot. The snapshot
-they are drawn from ([`docs/bench/`](docs/bench)) names the machine, the
-instruction-set tier, the Go version and the date, and `make bench-all`
-re-measures and re-renders.
+MB/s. The snapshot they are drawn from ([`docs/bench/`](docs/bench)) names the
+machine, the instruction-set tier, the Go version and the date, and `make
+bench-all` re-measures and re-renders.
+
+**The figures and the tables above come from the same snapshot, and they move
+together.** Each of the ten titles names the machine, the Go version, the tier
+and the date it was measured on, and `docs_counts_test.go` holds both halves to
+the snapshot the Performance section links. One gate reads all ten titles and
+compares the machine, the Go version, the tier and the date with that
+snapshot's own; the second re-derives 196 cells and 23 multipliers out of the
+tables above — every number in every one of the seventeen snapshot-backed
+tables, from the row it is pinned to in that same file, at the precision it is
+printed to. The other five tables on this page are measured elsewhere and each
+says so above itself. A re-render from a newer run is red on the
+first until the link moves, and red on the second until the tables are
+re-derived from the run the link now names. Two halves of one comparison
+measured on different days, on different Go versions, is not a comparison.
+
+**`parse-ratio.svg` draws three series that have no bar, and that is what they
+measure.** `n=100`, `n=1000` and `n=10000` are the readme-fixture sizes, and
+this library is the only one measured on them at those sizes, so every bar in
+those three series sits at exactly 1.0 — the anchor every ratio bar starts from
+— and a bar at the anchor has no height. The swatches are in the legend because
+the rows were measured; there is nothing under them because there is nothing to
+divide by. Read those three rows off the throughput chart instead.
+`unmarshal-throughput.svg` used to carry a fourth of these, `coldstart`, and no
+longer does: the cold-start rows measure a per-type construction cost and set
+no bytes, so the chart leaves the series out rather than naming a swatch it
+cannot fill.
+
+**The ten committed figures were drawn by a chart mapper that has since been
+fixed, and all ten change on a re-render.** The mapper decides which benchmark
+lands in which bar, and it was collapsing several into one: 92 of the 257
+charted cells in `docs/bench/compare-2026-08-08.json` — the snapshot all ten
+carry in their footnote — held more than one benchmark, and which of them was
+drawn was the order a shuffled run happened to measure them in. 51 of those 92
+pick a different benchmark in the other committed snapshot with no code change
+at all.
+
+The bar that costs this library's credibility most is on `marshal-ratio.svg`:
+the tallest three bars are `BenchmarkMarshalIndentRow/indent/stdlib` and its
+two neighbours — an INDENTED marshal — divided by a plain
+`BenchmarkMarshalStruct/ours-opts=both`. Like for like they
+are 3.4183x, 3.3492x and 2.7596x; the figure draws 9.6394x, 9.4447x and
+7.7818x, all overstated by the identical factor 2.820 because it is one wrong
+denominator. `streaming-ratio.svg` has a decode over an encode at 2.33x, and
+`unmarshal-ratio.svg` has a cold start over a warm one, which is the figure
+saying stdlib unmarshals 118x faster than this library.
+
+`tools/benchchart` no longer draws any of them: a cell two benchmarks classify
+into stops the render and names both. The re-render is owed and needs a quiet
+machine; until it lands, the figures below are the old mapper's output and the
+numbers in the tables above are the ones to read. The whole account, with the
+counts and what was measured and reverted, is in
+[docs/wrong.md](docs/wrong.md).
 
 ![Parse — time relative to this library](docs/figures/parse-ratio.svg)
 
 ![Validate — time relative to this library](docs/figures/validate-ratio.svg)
+
+> **The `goccy` series in both validate charts is a DECODE, not a validation.**
+> go-json's `Valid` builds the whole document as `interface{}` and throws it
+> away (`json.go:352`), so its bar is comparing this library's validation
+> against a competitor's full parse. The allocation column says so: 1,036
+> allocations for a 1,543-byte document where the other three libraries
+> allocate nothing. The rows are kept because a caller who reaches for
+> `json.Valid` in each library and compares is doing exactly what they do — but
+> they are not a claim about validation strategy. `sonic`'s and `stdlib`'s
+> columns are real validators. See `bench/goccyvalid_test.go` and
+> `docs/wrong.md`, "The 1.66x behind goccy that was goccy not doing the work".
 
 ![Unmarshal into struct — time relative to this library](docs/figures/unmarshal-ratio.svg)
 
@@ -681,7 +746,9 @@ the same meaning.
 ```
 go test ./...
 go test -run '^$' -fuzz FuzzAgainstStdlib -fuzztime 60s
-make verify        # fmt, vet, tests, race, every instruction tier, purego
+make verify        # fmt, vet (root, bench, bench-under-jsonv2), tests,
+                   # the nested bench/ and tools/ modules, race,
+                   # every instruction tier, purego
 make fuzz          # every differential target
 make test-cross    # manual Docker/QEMU lane: arm64, s390x, ppc64le
 ```

@@ -26,11 +26,34 @@ Reading it honestly:
 - Their `ondemand` two-field read measures 14,048 MB/s on twitter — the
   never-materialize design at its best; our `GetPath` class serves the same
   use.
-- **Past 8 MB the comparison inverts.** C++ simdjson does not parallelize a
-  single document (one worker thread pipelines stage 1 of the *next* batch;
-  ceiling 2× and only for many-document streams). This library shards one
-  document: `Parse` 11.5 GB/s and `Scan` 31 GB/s at 64 MB on this machine,
-  against their single-thread numbers above.
+- **Past 8 MB it inverts on numbers and does not invert on strings.** C++
+  simdjson does not parallelize a single document (one worker thread pipelines
+  stage 1 of the *next* batch; ceiling 2× and only for many-document streams).
+  This library shards one. Measured 2026-08-23, same machine, same bytes, both
+  engines interleaved in one session at load average 1.2–1.7, minimum of the
+  runs, our `Parse` against their `dom::parser::parse`:
+
+  | 64 MB document | C++ | ours | |
+  |---|---|---|---|
+  | numbers-heavy (`canada` ×30) | 1,552 | **14,670** | ours **9.45×** |
+  | string-heavy (`twitter.statuses` repeated) | 6,110 | 3,414 | C++ 1.79× |
+
+  Sharding **amplifies the per-corpus gap; it does not reverse it.** canada was
+  already ours at 2 MB and 32 cores turn 1.24× into 9.45×; twitter was theirs
+  by 2.2× and 32 cores get us to 1.79× behind, not ahead. On the string-heavy
+  shape the gap converges rather than closing: 2.50× at 8 MB, 1.85× at 64 MB,
+  1.81× at 512 MB, both curves flat by then (ours ~3.4 GB/s, theirs ~6.2).
+
+  C++ is number-bound, not size-bound — 1,555 MB/s on a 2.15 MB canada and
+  1,552 MB/s on a 64 MB one. Our `Scan` at 64 MB is 40.2 GB/s, above the
+  31 GB/s the README quotes, but it is the index-only contract and is not
+  comparable to their parse.
+
+  What this replaces: the sentence here said the comparison inverts past 8 MB,
+  unconditionally, citing `Parse` 11.5 GB/s. **Nobody had run the C++ baseline
+  above 2.84 MB** — `make bench-cpp` hardcodes twelve corpora, the largest
+  `marine_ik` — so the inversion was an inference from their threading model,
+  not a measurement. It is right for numbers and wrong for strings.
 
 The gap statement for the README stays what it is: fastest **Go** JSON
 library; the original C++ remains faster at single-threaded validated

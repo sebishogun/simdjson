@@ -111,7 +111,11 @@ func BenchmarkReadme(b *testing.B) {
 				sinkF = v.GetFloat64("meta", "total")
 			}
 		})
-		b.Run(fmt.Sprintf("n=%d/jsonparser", n), func(b *testing.B) {
+		// `-Get` because this is a LAZY PATH LOOKUP, like `gjson-Get` below:
+		// GetFloat stops at the first match while SetBytes claims the whole
+		// document, so its MB/s is a rate nothing ran at. Unmarked it was
+		// drawn on streaming-throughput.svg at 247,447 MB/s.
+		b.Run(fmt.Sprintf("n=%d/jsonparser-Get", n), func(b *testing.B) {
 			b.SetBytes(int64(len(data)))
 			for b.Loop() {
 				f, err := jsonparser.GetFloat(data, "meta", "total")

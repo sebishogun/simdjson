@@ -1,0 +1,3709 @@
+{
+  "machine": "omarchy",
+  "goVersion": "go version go1.26.5 linux/amd64",
+  "tier": "avx512",
+  "date": "2026-08-23",
+  "seed": 1787450448905610337,
+  "benches": [
+    {
+      "name": "BenchmarkValidUTF8/n=8192/ascii/simd",
+      "nsMin": 81.5
+    },
+    {
+      "name": "BenchmarkUnmarshalAny/mesh.pretty/stdlib",
+      "nsMin": 8558009,
+      "mbps": 184.31
+    },
+    {
+      "name": "BenchmarkSMLMarshal/small/sonic",
+      "nsMin": 135.2,
+      "mbps": 990.92
+    },
+    {
+      "name": "BenchmarkStreamDecode/decode/sonic",
+      "nsMin": 13487663,
+      "mbps": 301.78
+    },
+    {
+      "name": "BenchmarkMarshalDecoded/github_events/sorted/ours",
+      "nsMin": 58931,
+      "mbps": 1105.22
+    },
+    {
+      "name": "BenchmarkShapeValid/canada/goccy",
+      "nsMin": 15214332,
+      "mbps": 147.96
+    },
+    {
+      "name": "BenchmarkReadme/n=1000/goccy",
+      "nsMin": 1125954,
+      "mbps": 101.2
+    },
+    {
+      "name": "BenchmarkSMLUnmarshal/large/jsoniter",
+      "nsMin": 55905,
+      "mbps": 503.05
+    },
+    {
+      "name": "BenchmarkCorpus/citm/sonic",
+      "nsMin": 2578432,
+      "mbps": 669.87
+    },
+    {
+      "name": "BenchmarkSelectivity/w32/goccy",
+      "nsMin": 579.3,
+      "mbps": 1140.94
+    },
+    {
+      "name": "BenchmarkAccessShape/many/ours",
+      "nsMin": 588409
+    },
+    {
+      "name": "BenchmarkTextOps/mesh.pretty/Indent/ours",
+      "nsMin": 1779025,
+      "mbps": 886.64
+    },
+    {
+      "name": "BenchmarkShapeValid/citm/ours",
+      "nsMin": 288474,
+      "mbps": 5987.38
+    },
+    {
+      "name": "BenchmarkArrayDepth/d4/sonic",
+      "nsMin": 352.6,
+      "mbps": 25.52
+    },
+    {
+      "name": "BenchmarkMarshalStruct/ours-Std.Marshal",
+      "nsMin": 61285,
+      "mbps": 1913.72
+    },
+    {
+      "name": "BenchmarkDepthValid/d16/ours",
+      "nsMin": 206.5,
+      "mbps": 498.9
+    },
+    {
+      "name": "BenchmarkTextOps/numbers/Indent/ours",
+      "nsMin": 192520,
+      "mbps": 779.78
+    },
+    {
+      "name": "BenchmarkCorpus/twitter/minio",
+      "nsMin": 306634,
+      "mbps": 2059.5
+    },
+    {
+      "name": "BenchmarkMarshalMap/string/n=16/ours",
+      "nsMin": 1070,
+      "mbps": 943.09
+    },
+    {
+      "name": "BenchmarkMarshalStruct/ours-MarshalTo",
+      "nsMin": 48021,
+      "mbps": 2442.34
+    },
+    {
+      "name": "BenchmarkSmall/small-200B/ours-Parse",
+      "nsMin": 245.4,
+      "mbps": 460.5
+    },
+    {
+      "name": "BenchmarkMarshalDecoded/mesh.pretty/sorted/ours",
+      "nsMin": 1303452,
+      "mbps": 1210.14
+    },
+    {
+      "name": "BenchmarkStreamDecode/decode/ours",
+      "nsMin": 9371461,
+      "mbps": 434.34
+    },
+    {
+      "name": "BenchmarkReadme/n=1000/fastjson",
+      "nsMin": 127116,
+      "mbps": 896.42
+    },
+    {
+      "name": "BenchmarkCorpus/citm/gjson-Valid",
+      "nsMin": 649488,
+      "mbps": 2659.33
+    },
+    {
+      "name": "BenchmarkDepthValid/d4/ours",
+      "nsMin": 122.9,
+      "mbps": 252.14
+    },
+    {
+      "name": "BenchmarkReadme/n=1000/gjson-Valid+Get",
+      "nsMin": 65776,
+      "mbps": 1732.4
+    },
+    {
+      "name": "BenchmarkDepthValid/d4/stdlib",
+      "nsMin": 91.24,
+      "mbps": 339.75
+    },
+    {
+      "name": "BenchmarkTextOps/instruments/Compact/stdlib",
+      "nsMin": 618757,
+      "mbps": 356.11
+    },
+    {
+      "name": "BenchmarkTextOps/github_events/Valid/sonic",
+      "nsMin": 15889,
+      "mbps": 4099.16
+    },
+    {
+      "name": "BenchmarkUnmarshalAny/mesh/sonic",
+      "nsMin": 2020868,
+      "mbps": 358.06
+    },
+    {
+      "name": "BenchmarkReadme/n=10000/gjson-Get",
+      "nsMin": 53.11,
+      "mbps": 22011611.15
+    },
+    {
+      "name": "BenchmarkMarshalMap/int/n=16/goccy",
+      "nsMin": 914.9,
+      "mbps": 367.26
+    },
+    {
+      "name": "BenchmarkMarshalMap/int/n=64/unsorted-sonic",
+      "nsMin": 1353,
+      "mbps": 1029.16
+    },
+    {
+      "name": "BenchmarkArrayDepthValid/d64/stdlib",
+      "nsMin": 436.4,
+      "mbps": 295.58
+    },
+    {
+      "name": "BenchmarkGetField/n=10000/gjson",
+      "nsMin": 53.25,
+      "mbps": 21955095.87
+    },
+    {
+      "name": "BenchmarkValidUTF8/n=1024/unicode/simd",
+      "nsMin": 90.49
+    },
+    {
+      "name": "BenchmarkGetField/n=1000/goccy",
+      "nsMin": 965537,
+      "mbps": 118.02
+    },
+    {
+      "name": "BenchmarkWidgetGet/ours-GetMany3",
+      "nsMin": 997.9
+    },
+    {
+      "name": "BenchmarkMarshalStruct/segmentio",
+      "nsMin": 102692,
+      "mbps": 1142.09
+    },
+    {
+      "name": "BenchmarkTextOps/apache_builds/Valid/ours",
+      "nsMin": 16528,
+      "mbps": 7700.53
+    },
+    {
+      "name": "BenchmarkSmall/config-2KB/ours-Parse",
+      "nsMin": 848.7,
+      "mbps": 1994.89
+    },
+    {
+      "name": "BenchmarkMarshalMap/string/n=16/stdlib",
+      "nsMin": 2100,
+      "mbps": 480.37
+    },
+    {
+      "name": "BenchmarkShapeValid/twitter/ours",
+      "nsMin": 81372,
+      "mbps": 7760.8
+    },
+    {
+      "name": "BenchmarkSelectivity/w8/sonic",
+      "nsMin": 315.4,
+      "mbps": 304.37
+    },
+    {
+      "name": "BenchmarkParallelTwitterStruct/sonic",
+      "nsMin": 44424,
+      "mbps": 14215.7
+    },
+    {
+      "name": "BenchmarkUnmarshalCitmStruct/sonic",
+      "nsMin": 1476555,
+      "mbps": 1169.75
+    },
+    {
+      "name": "BenchmarkTextOps/update-center/Indent/ours",
+      "nsMin": 464926,
+      "mbps": 1146.8
+    },
+    {
+      "name": "BenchmarkShapeValid/update-center/stdlib",
+      "nsMin": 1129539,
+      "mbps": 472.03
+    },
+    {
+      "name": "BenchmarkMarshalMap/string/n=256/ours",
+      "nsMin": 17204,
+      "mbps": 937.51
+    },
+    {
+      "name": "BenchmarkShapeDecodeMap/gsoc-2018/sonic",
+      "nsMin": 2063651,
+      "mbps": 1612.59
+    },
+    {
+      "name": "BenchmarkEscapeScan/n=32/kernel",
+      "nsMin": 21.02
+    },
+    {
+      "name": "BenchmarkMarshalMap/int/n=64/unsorted-ours",
+      "nsMin": 2507,
+      "mbps": 555.23
+    },
+    {
+      "name": "BenchmarkMarshalDecoded/mesh.pretty/sorted/sonic-std",
+      "nsMin": 1087287,
+      "mbps": 1450.72
+    },
+    {
+      "name": "BenchmarkMarshalMap/struct/n=4/ours",
+      "nsMin": 395,
+      "mbps": 706.39
+    },
+    {
+      "name": "BenchmarkShapeValid/numbers/stdlib",
+      "nsMin": 251149,
+      "mbps": 597.75
+    },
+    {
+      "name": "BenchmarkShapeValid/citm/sonic",
+      "nsMin": 436698,
+      "mbps": 3955.15
+    },
+    {
+      "name": "BenchmarkMarshalMap/string/n=256/unsorted-sonic",
+      "nsMin": 6577,
+      "mbps": 2452.17
+    },
+    {
+      "name": "BenchmarkValidUTF8/n=1024/unicode/stdlib",
+      "nsMin": 521.4
+    },
+    {
+      "name": "BenchmarkDepthValid/d4/sonic",
+      "nsMin": 51.06,
+      "mbps": 607.17
+    },
+    {
+      "name": "BenchmarkReadme/n=10000/minio",
+      "nsMin": 1986779,
+      "mbps": 588.45
+    },
+    {
+      "name": "BenchmarkEscapeScan/n=1024/word",
+      "nsMin": 573.1
+    },
+    {
+      "name": "BenchmarkUnmarshalAny/mesh.pretty/ours",
+      "nsMin": 1877202,
+      "mbps": 840.27
+    },
+    {
+      "name": "BenchmarkUnmarshalAny/github_events/goccy",
+      "nsMin": 147313,
+      "mbps": 442.13
+    },
+    {
+      "name": "BenchmarkSelectivity/w512/ours",
+      "nsMin": 13374,
+      "mbps": 1002.13
+    },
+    {
+      "name": "BenchmarkWidgetGet/ours",
+      "nsMin": 549.2
+    },
+    {
+      "name": "BenchmarkArrayDepth/d16/ours",
+      "nsMin": 1105,
+      "mbps": 29.87
+    },
+    {
+      "name": "BenchmarkUnmarshalAny/apache_builds/ours",
+      "nsMin": 244197,
+      "mbps": 521.2
+    },
+    {
+      "name": "BenchmarkShapeDecodeMap/citm/sonic",
+      "nsMin": 2520061,
+      "mbps": 685.38
+    },
+    {
+      "name": "BenchmarkTextOps/marine_ik/Compact/stdlib",
+      "nsMin": 8235208,
+      "mbps": 362.28
+    },
+    {
+      "name": "BenchmarkMarshalMap/int/n=4/goccy",
+      "nsMin": 222.7,
+      "mbps": 372.7
+    },
+    {
+      "name": "BenchmarkShapeDecodeMap/instruments/ours",
+      "nsMin": 433596,
+      "mbps": 508.18
+    },
+    {
+      "name": "BenchmarkUnmarshalFloatSlice/ours",
+      "nsMin": 1920362,
+      "mbps": 1092.08
+    },
+    {
+      "name": "BenchmarkSMLMarshal/medium/goccy",
+      "nsMin": 107.9,
+      "mbps": 1723.1
+    },
+    {
+      "name": "BenchmarkStreamDecode/decode/stdlib",
+      "nsMin": 37776804,
+      "mbps": 107.75
+    },
+    {
+      "name": "BenchmarkSetPathRow/shallow/sjson",
+      "nsMin": 136022,
+      "mbps": 4642.74
+    },
+    {
+      "name": "BenchmarkShapeValid/gsoc-2018/stdlib",
+      "nsMin": 6135209,
+      "mbps": 542.42
+    },
+    {
+      "name": "BenchmarkArrayDepth/d64/ours",
+      "nsMin": 3586,
+      "mbps": 35.97
+    },
+    {
+      "name": "BenchmarkUnmarshalAny/gsoc-2018/stdlib",
+      "nsMin": 12446829,
+      "mbps": 267.36
+    },
+    {
+      "name": "BenchmarkTextOps/mesh.pretty/Compact/ours",
+      "nsMin": 1040524,
+      "mbps": 1515.92
+    },
+    {
+      "name": "BenchmarkCorpus/canada/minio",
+      "nsMin": 5442077,
+      "mbps": 413.64
+    },
+    {
+      "name": "BenchmarkSMLUnmarshal/medium/goccy",
+      "nsMin": 1359,
+      "mbps": 1713.9
+    },
+    {
+      "name": "BenchmarkStreamEncode/encode/stdlib",
+      "nsMin": 10157566,
+      "mbps": 400.72
+    },
+    {
+      "name": "BenchmarkEscapeScan/n=64/word",
+      "nsMin": 36.17
+    },
+    {
+      "name": "BenchmarkCorpus/citm/stdlib",
+      "nsMin": 8335318,
+      "mbps": 207.22
+    },
+    {
+      "name": "BenchmarkMarshalDecoded/marine_ik/sorted/sonic-std",
+      "nsMin": 5946047,
+      "mbps": 501.76
+    },
+    {
+      "name": "BenchmarkSMLMarshal/small/segmentio",
+      "nsMin": 104.5,
+      "mbps": 1282.23
+    },
+    {
+      "name": "BenchmarkUnmarshalAny/mesh.pretty/sonic",
+      "nsMin": 2251471,
+      "mbps": 700.59
+    },
+    {
+      "name": "BenchmarkMarshalDecoded/mesh.pretty/sorted/stdlib",
+      "nsMin": 3431068,
+      "mbps": 459.73
+    },
+    {
+      "name": "BenchmarkShapeDecodeMap/github_events/goccy",
+      "nsMin": 149000,
+      "mbps": 437.13
+    },
+    {
+      "name": "BenchmarkReadme/n=10000/jsonparser-Get",
+      "nsMin": 46.59,
+      "mbps": 25091511.21
+    },
+    {
+      "name": "BenchmarkValidUTF8/n=32/ascii/simd",
+      "nsMin": 7.615
+    },
+    {
+      "name": "BenchmarkShapeValid/canada/ours",
+      "nsMin": 834918,
+      "mbps": 2696.13
+    },
+    {
+      "name": "BenchmarkShapeDecodeMap/twitter/sonic",
+      "nsMin": 1117685,
+      "mbps": 565.02
+    },
+    {
+      "name": "BenchmarkDepth/d16/stdlib",
+      "nsMin": 2039,
+      "mbps": 50.52
+    },
+    {
+      "name": "BenchmarkSMLUnmarshal/large/stdlib",
+      "nsMin": 124424,
+      "mbps": 226.03
+    },
+    {
+      "name": "BenchmarkMarshalDecoded/twitter/unsorted/ours",
+      "nsMin": 186237,
+      "mbps": 3390.92
+    },
+    {
+      "name": "BenchmarkSMLMarshal/medium/segmentio",
+      "nsMin": 123.6,
+      "mbps": 1504.84
+    },
+    {
+      "name": "BenchmarkDepthValid/d16/stdlib",
+      "nsMin": 251.3,
+      "mbps": 409.92
+    },
+    {
+      "name": "BenchmarkMarshalDecoded/update-center/sorted/ours",
+      "nsMin": 751265,
+      "mbps": 709.71
+    },
+    {
+      "name": "BenchmarkDepthValid/d256/sonic",
+      "nsMin": 1814,
+      "mbps": 850.8
+    },
+    {
+      "name": "BenchmarkMarshalDecoded/update-center/sorted/sonic-std",
+      "nsMin": 864306,
+      "mbps": 616.89
+    },
+    {
+      "name": "BenchmarkUnmarshalAny/mesh/ours",
+      "nsMin": 1883180,
+      "mbps": 384.24
+    },
+    {
+      "name": "BenchmarkValidUTF8/n=32/unicode/simd",
+      "nsMin": 18.93
+    },
+    {
+      "name": "BenchmarkShapeValid/numbers/sonic",
+      "nsMin": 70864,
+      "mbps": 2118.47
+    },
+    {
+      "name": "BenchmarkShapeDecodeMap/marine_ik/sonic",
+      "nsMin": 8262505,
+      "mbps": 361.08
+    },
+    {
+      "name": "BenchmarkMarshalMap/string/n=256/sonic-std",
+      "nsMin": 17188,
+      "mbps": 938.38
+    },
+    {
+      "name": "BenchmarkMarshalMap/string/n=64/unsorted-ours",
+      "nsMin": 3205,
+      "mbps": 1258.47
+    },
+    {
+      "name": "BenchmarkRepeatedLookups/q=1/gjson",
+      "nsMin": 83.78
+    },
+    {
+      "name": "BenchmarkWhy/q=1/gjson-rescans",
+      "nsMin": 110
+    },
+    {
+      "name": "BenchmarkShapeValid/github_events/ours",
+      "nsMin": 7420,
+      "mbps": 8778.28
+    },
+    {
+      "name": "BenchmarkMarshalMap/struct/n=4/stdlib",
+      "nsMin": 746.6,
+      "mbps": 373.68
+    },
+    {
+      "name": "BenchmarkSmall/list-20KB/minio",
+      "nsMin": 23645,
+      "mbps": 505.93
+    },
+    {
+      "name": "BenchmarkMarshalMap/struct/n=64/sonic-std",
+      "nsMin": 5451,
+      "mbps": 836.56
+    },
+    {
+      "name": "BenchmarkMarshalMap/int/n=4/unsorted-sonic",
+      "nsMin": 170.6,
+      "mbps": 486.54
+    },
+    {
+      "name": "BenchmarkTextOps/instruments/Valid/ours",
+      "nsMin": 44432,
+      "mbps": 4959.14
+    },
+    {
+      "name": "BenchmarkCorpus/canada/ours-Parse",
+      "nsMin": 1056990,
+      "mbps": 2129.68
+    },
+    {
+      "name": "BenchmarkMarshalDecoded/github_events/unsorted/sonic",
+      "nsMin": 48255,
+      "mbps": 1349.74
+    },
+    {
+      "name": "BenchmarkShapeDecodeMap/apache_builds/stdlib",
+      "nsMin": 692354,
+      "mbps": 183.83
+    },
+    {
+      "name": "BenchmarkSmall/list-20KB/fastjson",
+      "nsMin": 10635,
+      "mbps": 1124.82
+    },
+    {
+      "name": "BenchmarkMarshalDecoded/instruments/unsorted/sonic",
+      "nsMin": 229918,
+      "mbps": 958.37
+    },
+    {
+      "name": "BenchmarkMarshalDecoded/twitter/unsorted/sonic",
+      "nsMin": 557970,
+      "mbps": 1131.81
+    },
+    {
+      "name": "BenchmarkDepth/d4/ours",
+      "nsMin": 858.9,
+      "mbps": 36.09
+    },
+    {
+      "name": "BenchmarkValidUTF8/n=64/unicode/simd",
+      "nsMin": 7.104
+    },
+    {
+      "name": "BenchmarkCorpus/canada/fastjson",
+      "nsMin": 1944251,
+      "mbps": 1157.8
+    },
+    {
+      "name": "BenchmarkGetField/n=1000/jsonparser",
+      "nsMin": 45.29,
+      "mbps": 2515842.8
+    },
+    {
+      "name": "BenchmarkShapeDecodeMap/marine_ik/stdlib",
+      "nsMin": 25119540,
+      "mbps": 118.77
+    },
+    {
+      "name": "BenchmarkMarshalDecoded/instruments/sorted/sonic-std",
+      "nsMin": 313734,
+      "mbps": 702.33
+    },
+    {
+      "name": "BenchmarkUnmarshalCitmStruct/segmentio",
+      "nsMin": 1235973,
+      "mbps": 1397.45
+    },
+    {
+      "name": "BenchmarkStreamShapes/tweet-2KB/stdlib",
+      "nsMin": 37201300,
+      "mbps": 169.12
+    },
+    {
+      "name": "BenchmarkTextOps/update-center/Compact/ours",
+      "nsMin": 176453,
+      "mbps": 3021.64
+    },
+    {
+      "name": "BenchmarkTextOps/twitter/Compact/ours",
+      "nsMin": 397266,
+      "mbps": 1589.65
+    },
+    {
+      "name": "BenchmarkMarshalMap/struct/n=256/goccy",
+      "nsMin": 39443,
+      "mbps": 472.4
+    },
+    {
+      "name": "BenchmarkMarshalDecoded/mesh/unsorted/sonic",
+      "nsMin": 1095571,
+      "mbps": 660.47
+    },
+    {
+      "name": "BenchmarkSMLMarshal/large/ours",
+      "nsMin": 1478,
+      "mbps": 1770.14
+    },
+    {
+      "name": "BenchmarkGetField/n=10000/fastjson",
+      "nsMin": 1388330,
+      "mbps": 842.1
+    },
+    {
+      "name": "BenchmarkTextOps/canada/Compact/stdlib",
+      "nsMin": 5307702,
+      "mbps": 424.11
+    },
+    {
+      "name": "BenchmarkStreamDecodeLong/field=4096",
+      "nsMin": 2532620,
+      "mbps": 2519.84
+    },
+    {
+      "name": "BenchmarkShapeValid/canada/stdlib",
+      "nsMin": 4011255,
+      "mbps": 561.18
+    },
+    {
+      "name": "BenchmarkUnmarshalAny/update-center/sonic",
+      "nsMin": 1360684,
+      "mbps": 391.85
+    },
+    {
+      "name": "BenchmarkSmall/small-200B/goccy-Valid-is-a-decode",
+      "nsMin": 1211,
+      "mbps": 93.29
+    },
+    {
+      "name": "BenchmarkArrayDepthValid/d4/sonic",
+      "nsMin": 31,
+      "mbps": 290.31
+    },
+    {
+      "name": "BenchmarkMarshalIndentRow/indent/sonic",
+      "nsMin": 456224,
+      "mbps": 308.24
+    },
+    {
+      "name": "BenchmarkDepth/d256/ours",
+      "nsMin": 38845,
+      "mbps": 39.72
+    },
+    {
+      "name": "BenchmarkShapeValid/mesh.pretty/goccy",
+      "nsMin": 6213018,
+      "mbps": 253.88
+    },
+    {
+      "name": "BenchmarkRepeatedLookups/q=1000/ours",
+      "nsMin": 31079218
+    },
+    {
+      "name": "BenchmarkTextOps/github_events/Indent/stdlib",
+      "nsMin": 192201,
+      "mbps": 338.87
+    },
+    {
+      "name": "BenchmarkUnmarshalAny/canada/ours",
+      "nsMin": 4897788,
+      "mbps": 459.61
+    },
+    {
+      "name": "BenchmarkSelectivity/w512/stdlib",
+      "nsMin": 61323,
+      "mbps": 218.55
+    },
+    {
+      "name": "BenchmarkUnmarshalAny/marine_ik/stdlib",
+      "nsMin": 25053779,
+      "mbps": 119.08
+    },
+    {
+      "name": "BenchmarkValidUTF8/n=32/ascii/stdlib",
+      "nsMin": 5.657
+    },
+    {
+      "name": "BenchmarkMarshalDecoded/apache_builds/sorted/stdlib",
+      "nsMin": 353613,
+      "mbps": 359.93
+    },
+    {
+      "name": "BenchmarkDepthValid/d4/goccy",
+      "nsMin": 885.1,
+      "mbps": 35.03
+    },
+    {
+      "name": "BenchmarkAccessShape/many/jsonparser",
+      "nsMin": 1496654
+    },
+    {
+      "name": "BenchmarkUnmarshalCanadaStruct/goccy",
+      "nsMin": 6119092,
+      "mbps": 367.87
+    },
+    {
+      "name": "BenchmarkCorpus/citm/fastjson",
+      "nsMin": 689140,
+      "mbps": 2506.32
+    },
+    {
+      "name": "BenchmarkShapeValid/instruments/stdlib",
+      "nsMin": 432403,
+      "mbps": 509.59
+    },
+    {
+      "name": "BenchmarkUnmarshalAny/mesh/stdlib",
+      "nsMin": 5557065,
+      "mbps": 130.21
+    },
+    {
+      "name": "BenchmarkStreamDecode/decode/goccy",
+      "nsMin": 12445906,
+      "mbps": 327.05
+    },
+    {
+      "name": "BenchmarkMarshalDecoded/mesh/sorted/stdlib",
+      "nsMin": 3459914,
+      "mbps": 209.14
+    },
+    {
+      "name": "BenchmarkSmall/tiny-64B/stdlib-Valid",
+      "nsMin": 74.33,
+      "mbps": 443.95
+    },
+    {
+      "name": "BenchmarkMarshalMap/int/n=4/stdlib",
+      "nsMin": 363.2,
+      "mbps": 228.54
+    },
+    {
+      "name": "BenchmarkReadme/n=100/sonic",
+      "nsMin": 53084,
+      "mbps": 209.72
+    },
+    {
+      "name": "BenchmarkShapeDecodeMap/numbers/stdlib",
+      "nsMin": 962875,
+      "mbps": 155.91
+    },
+    {
+      "name": "BenchmarkColdStartUnmarshal/coldstart/sonic",
+      "nsMin": 857897
+    },
+    {
+      "name": "BenchmarkMarshalDecoded/update-center/unsorted/sonic",
+      "nsMin": 764208,
+      "mbps": 697.69
+    },
+    {
+      "name": "BenchmarkDepth/d64/goccy",
+      "nsMin": 8900,
+      "mbps": 43.93
+    },
+    {
+      "name": "BenchmarkSMLUnmarshal/small/segmentio",
+      "nsMin": 353.6,
+      "mbps": 534.51
+    },
+    {
+      "name": "BenchmarkTextOps/mesh/Indent/ours",
+      "nsMin": 1325485,
+      "mbps": 545.91
+    },
+    {
+      "name": "BenchmarkMarshalMap/int/n=64/ours",
+      "nsMin": 3063,
+      "mbps": 454.46
+    },
+    {
+      "name": "BenchmarkValidUTF8/n=128/ascii/stdlib",
+      "nsMin": 6.741
+    },
+    {
+      "name": "BenchmarkSMLMarshal/large/sonic",
+      "nsMin": 1357,
+      "mbps": 1928
+    },
+    {
+      "name": "BenchmarkShapeDecodeMap/update-center/ours",
+      "nsMin": 1378139,
+      "mbps": 386.88
+    },
+    {
+      "name": "BenchmarkStreamEncode/encode/ours",
+      "nsMin": 5640909,
+      "mbps": 721.58
+    },
+    {
+      "name": "BenchmarkMarshalDecoded/twitter/sorted/sonic-std",
+      "nsMin": 791505,
+      "mbps": 797.87
+    },
+    {
+      "name": "BenchmarkValidUTF8/n=1024/ascii/simd",
+      "nsMin": 12.24
+    },
+    {
+      "name": "BenchmarkShapeDecodeMap/mesh.pretty/goccy",
+      "nsMin": 5158154,
+      "mbps": 305.8
+    },
+    {
+      "name": "BenchmarkSMLMarshal/medium/stdlib",
+      "nsMin": 230.7,
+      "mbps": 806.27
+    },
+    {
+      "name": "BenchmarkTextOps/gsoc-2018/Valid/stdlib",
+      "nsMin": 6148669,
+      "mbps": 541.23
+    },
+    {
+      "name": "BenchmarkMarshalDecoded/instruments/unsorted/ours",
+      "nsMin": 176254,
+      "mbps": 1250.16
+    },
+    {
+      "name": "BenchmarkWidgetGet/jsonparser",
+      "nsMin": 150.8
+    },
+    {
+      "name": "BenchmarkMarshalMap/string/n=256/stdlib",
+      "nsMin": 42535,
+      "mbps": 379.19
+    },
+    {
+      "name": "BenchmarkStreamDecodeLong/field=512",
+      "nsMin": 2385711,
+      "mbps": 2633.44
+    },
+    {
+      "name": "BenchmarkMarshalMap/string/n=16/goccy",
+      "nsMin": 1110,
+      "mbps": 909.09
+    },
+    {
+      "name": "BenchmarkShapeDecodeMap/instruments/sonic",
+      "nsMin": 442312,
+      "mbps": 498.17
+    },
+    {
+      "name": "BenchmarkCorpus/twitter/ours-Parse",
+      "nsMin": 194512,
+      "mbps": 3246.67
+    },
+    {
+      "name": "BenchmarkShapeDecodeMap/citm/ours",
+      "nsMin": 2070670,
+      "mbps": 834.13
+    },
+    {
+      "name": "BenchmarkShapeValid/update-center/sonic",
+      "nsMin": 151239,
+      "mbps": 3525.41
+    },
+    {
+      "name": "BenchmarkShapeDecodeMap/canada/ours",
+      "nsMin": 4454899,
+      "mbps": 505.3
+    },
+    {
+      "name": "BenchmarkUnmarshalAny/update-center/stdlib",
+      "nsMin": 3306816,
+      "mbps": 161.24
+    },
+    {
+      "name": "BenchmarkReadme/n=10000/gjson-Valid+Get",
+      "nsMin": 653728,
+      "mbps": 1788.38
+    },
+    {
+      "name": "BenchmarkMarshalMap/string/n=16/unsorted-ours",
+      "nsMin": 866,
+      "mbps": 1165.18
+    },
+    {
+      "name": "BenchmarkMarshalMap/struct/n=256/stdlib",
+      "nsMin": 59972,
+      "mbps": 310.7
+    },
+    {
+      "name": "BenchmarkReadme/n=100/stdlib",
+      "nsMin": 93923,
+      "mbps": 118.53
+    },
+    {
+      "name": "BenchmarkRepeatedLookups/q=100/gjson",
+      "nsMin": 16569109
+    },
+    {
+      "name": "BenchmarkMarshalDecoded/gsoc-2018/sorted/stdlib",
+      "nsMin": 4075781,
+      "mbps": 816.49
+    },
+    {
+      "name": "BenchmarkMarshalMap/string/n=64/unsorted-sonic",
+      "nsMin": 1861,
+      "mbps": 2167.58
+    },
+    {
+      "name": "BenchmarkTextOps/twitter/Valid/sonic",
+      "nsMin": 172091,
+      "mbps": 3669.66
+    },
+    {
+      "name": "BenchmarkMarshalMap/int/n=256/unsorted-sonic",
+      "nsMin": 4789,
+      "mbps": 1196.36
+    },
+    {
+      "name": "BenchmarkCorpus/twitter/sonic",
+      "nsMin": 1014609,
+      "mbps": 622.42
+    },
+    {
+      "name": "BenchmarkTextOps/update-center/Valid/stdlib",
+      "nsMin": 1113089,
+      "mbps": 479.01
+    },
+    {
+      "name": "BenchmarkRepeatedLookups/q=100/gjson-parsed",
+      "nsMin": 16437002
+    },
+    {
+      "name": "BenchmarkMarshalDecoded/citm/unsorted/sonic",
+      "nsMin": 1372687,
+      "mbps": 1258.26
+    },
+    {
+      "name": "BenchmarkShapeDecodeMap/update-center/goccy",
+      "nsMin": 1862687,
+      "mbps": 286.24
+    },
+    {
+      "name": "BenchmarkArrayDepth/d256/goccy",
+      "nsMin": 27457,
+      "mbps": 18.68
+    },
+    {
+      "name": "BenchmarkUnmarshalAny/twitter/ours",
+      "nsMin": 1096908,
+      "mbps": 575.72
+    },
+    {
+      "name": "BenchmarkMarshalMap/string/n=4/unsorted-sonic",
+      "nsMin": 203.4,
+      "mbps": 1244.06
+    },
+    {
+      "name": "BenchmarkShapeValid/numbers/goccy",
+      "nsMin": 800498,
+      "mbps": 187.54
+    },
+    {
+      "name": "BenchmarkTextOps/citm/Compact/ours",
+      "nsMin": 794080,
+      "mbps": 2175.1
+    },
+    {
+      "name": "BenchmarkShapeDecodeMap/citm/goccy",
+      "nsMin": 4114094,
+      "mbps": 419.83
+    },
+    {
+      "name": "BenchmarkUnmarshalScanned/ours-Parse+Unmarshal",
+      "nsMin": 388589,
+      "mbps": 1625.15
+    },
+    {
+      "name": "BenchmarkDepthValid/d64/stdlib",
+      "nsMin": 903.1,
+      "mbps": 432.95
+    },
+    {
+      "name": "BenchmarkArrayDepth/d256/sonic",
+      "nsMin": 14057,
+      "mbps": 36.49
+    },
+    {
+      "name": "BenchmarkEscapeScan/n=256/kernel",
+      "nsMin": 15.74
+    },
+    {
+      "name": "BenchmarkTextOps/mesh.pretty/Valid/goccy-is-a-decode",
+      "nsMin": 5563018,
+      "mbps": 283.54
+    },
+    {
+      "name": "BenchmarkSmall/list-20KB/goccy-Valid-is-a-decode",
+      "nsMin": 81586,
+      "mbps": 146.63
+    },
+    {
+      "name": "BenchmarkTextOps/citm/Compact/stdlib",
+      "nsMin": 4556419,
+      "mbps": 379.07
+    },
+    {
+      "name": "BenchmarkTextOps/gsoc-2018/Valid/goccy-is-a-decode",
+      "nsMin": 273224593,
+      "mbps": 12.18
+    },
+    {
+      "name": "BenchmarkArrayDepthValid/d4/goccy",
+      "nsMin": 531.6,
+      "mbps": 16.93
+    },
+    {
+      "name": "BenchmarkSmall/list-20KB/stdlib-Valid",
+      "nsMin": 23444,
+      "mbps": 510.28
+    },
+    {
+      "name": "BenchmarkMarshalStructGenerated/ours-generated",
+      "nsMin": 47865,
+      "mbps": 2450.31
+    },
+    {
+      "name": "BenchmarkValidUTF8/n=128/unicode/stdlib",
+      "nsMin": 71.98
+    },
+    {
+      "name": "BenchmarkShapeValid/mesh.pretty/sonic",
+      "nsMin": 819001,
+      "mbps": 1925.95
+    },
+    {
+      "name": "BenchmarkMarshalMap/int/n=16/unsorted-ours",
+      "nsMin": 670.8,
+      "mbps": 500.93
+    },
+    {
+      "name": "BenchmarkHandwritten/ours-MarshalTo",
+      "nsMin": 46881
+    },
+    {
+      "name": "BenchmarkSelectivity/w8/goccy",
+      "nsMin": 140.7,
+      "mbps": 682.14
+    },
+    {
+      "name": "BenchmarkMarshalDecoded/mesh/unsorted/ours",
+      "nsMin": 1281310,
+      "mbps": 564.73
+    },
+    {
+      "name": "BenchmarkWhy/q=1/ours-index-once",
+      "nsMin": 158439
+    },
+    {
+      "name": "BenchmarkMarshalDecoded/update-center/sorted/goccy",
+      "nsMin": 1764404,
+      "mbps": 302.19
+    },
+    {
+      "name": "BenchmarkReadme/n=100/jsonparser-Get",
+      "nsMin": 44.72,
+      "mbps": 248922.95
+    },
+    {
+      "name": "BenchmarkAccessShape/many/gjson",
+      "nsMin": 1375334
+    },
+    {
+      "name": "BenchmarkReadme/n=1000/stdlib",
+      "nsMin": 1002056,
+      "mbps": 113.72
+    },
+    {
+      "name": "BenchmarkTextOps/apache_builds/Indent/stdlib",
+      "nsMin": 350627,
+      "mbps": 362.99
+    },
+    {
+      "name": "BenchmarkReadme/n=100/minio",
+      "nsMin": 26122,
+      "mbps": 426.19
+    },
+    {
+      "name": "BenchmarkEscapeScan/n=16/word",
+      "nsMin": 9.607
+    },
+    {
+      "name": "BenchmarkSMLUnmarshal/small/jsoniter",
+      "nsMin": 383.8,
+      "mbps": 492.48
+    },
+    {
+      "name": "BenchmarkShapeDecodeMap/apache_builds/ours",
+      "nsMin": 244937,
+      "mbps": 519.62
+    },
+    {
+      "name": "BenchmarkTextOps/canada/Indent/ours",
+      "nsMin": 3510671,
+      "mbps": 641.2
+    },
+    {
+      "name": "BenchmarkTextOps/mesh/Valid/ours",
+      "nsMin": 466671,
+      "mbps": 1550.55
+    },
+    {
+      "name": "BenchmarkTextOps/gsoc-2018/Indent/stdlib",
+      "nsMin": 8372130,
+      "mbps": 397.49
+    },
+    {
+      "name": "BenchmarkTextOps/github_events/Valid/ours",
+      "nsMin": 7431,
+      "mbps": 8765.29
+    },
+    {
+      "name": "BenchmarkMarshalMap/string/n=4/ours",
+      "nsMin": 295.7,
+      "mbps": 855.49
+    },
+    {
+      "name": "BenchmarkReadme/n=100/goccy",
+      "nsMin": 92117,
+      "mbps": 120.86
+    },
+    {
+      "name": "BenchmarkCorpus/citm/ours-Parse",
+      "nsMin": 541583,
+      "mbps": 3189.18
+    },
+    {
+      "name": "BenchmarkShapeValid/twitter/sonic",
+      "nsMin": 171914,
+      "mbps": 3673.45
+    },
+    {
+      "name": "BenchmarkReadme/n=1000/gjson-Get",
+      "nsMin": 51.39,
+      "mbps": 2217254.49
+    },
+    {
+      "name": "BenchmarkMarshalDecoded/twitter/sorted/ours",
+      "nsMin": 381425,
+      "mbps": 1655.67
+    },
+    {
+      "name": "BenchmarkTextOps/github_events/Compact/stdlib",
+      "nsMin": 183727,
+      "mbps": 354.5
+    },
+    {
+      "name": "BenchmarkMarshalDecoded/mesh/sorted/ours",
+      "nsMin": 1347520,
+      "mbps": 536.98
+    },
+    {
+      "name": "BenchmarkRepeatedLookups/q=10/gjson",
+      "nsMin": 1594515
+    },
+    {
+      "name": "BenchmarkSmall/list-20KB/ours-Parse",
+      "nsMin": 7854,
+      "mbps": 1523.11
+    },
+    {
+      "name": "BenchmarkSelectivity/w32/stdlib",
+      "nsMin": 3652,
+      "mbps": 181.01
+    },
+    {
+      "name": "BenchmarkReadme/n=1000/jsonparser-Get",
+      "nsMin": 46.12,
+      "mbps": 2470493.58
+    },
+    {
+      "name": "BenchmarkDepth/d64/stdlib",
+      "nsMin": 8383,
+      "mbps": 46.64
+    },
+    {
+      "name": "BenchmarkShapeValid/apache_builds/goccy",
+      "nsMin": 410230,
+      "mbps": 310.25
+    },
+    {
+      "name": "BenchmarkMarshalDecoded/citm/sorted/sonic-std",
+      "nsMin": 1548862,
+      "mbps": 1115.14
+    },
+    {
+      "name": "BenchmarkUnmarshalAny/github_events/sonic",
+      "nsMin": 78943,
+      "mbps": 825.05
+    },
+    {
+      "name": "BenchmarkSMLMarshal/small/jsoniter",
+      "nsMin": 196.5,
+      "mbps": 681.89
+    },
+    {
+      "name": "BenchmarkMarshalStruct/ours-Fast",
+      "nsMin": 37254,
+      "mbps": 3148.22
+    },
+    {
+      "name": "BenchmarkCorpus/canada/ours-Scan",
+      "nsMin": 313213,
+      "mbps": 7186.97
+    },
+    {
+      "name": "BenchmarkMarshalMap/struct/n=4/sonic-std",
+      "nsMin": 416.2,
+      "mbps": 670.3
+    },
+    {
+      "name": "BenchmarkDepth/d16/ours",
+      "nsMin": 2207,
+      "mbps": 46.67
+    },
+    {
+      "name": "BenchmarkTextOps/canada/Valid/stdlib",
+      "nsMin": 3921719,
+      "mbps": 574
+    },
+    {
+      "name": "BenchmarkTextOps/mesh.pretty/Indent/stdlib",
+      "nsMin": 3907858,
+      "mbps": 403.64
+    },
+    {
+      "name": "BenchmarkArrayDepth/d256/stdlib",
+      "nsMin": 14885,
+      "mbps": 34.47
+    },
+    {
+      "name": "BenchmarkMarshalMap/struct/n=16/stdlib",
+      "nsMin": 3749,
+      "mbps": 300.88
+    },
+    {
+      "name": "BenchmarkMarshalMap/string/n=16/sonic-std",
+      "nsMin": 1300,
+      "mbps": 776.38
+    },
+    {
+      "name": "BenchmarkEasyjson/unmarshal-canada-ours",
+      "nsMin": 2891158,
+      "mbps": 778.6
+    },
+    {
+      "name": "BenchmarkShapeDecodeMap/update-center/sonic",
+      "nsMin": 2002083,
+      "mbps": 266.31
+    },
+    {
+      "name": "BenchmarkSMLUnmarshal/medium/jsoniter",
+      "nsMin": 3285,
+      "mbps": 708.92
+    },
+    {
+      "name": "BenchmarkMarshalMap/struct/n=64/goccy",
+      "nsMin": 8689,
+      "mbps": 524.82
+    },
+    {
+      "name": "BenchmarkShapeDecodeMap/mesh/stdlib",
+      "nsMin": 5945821,
+      "mbps": 121.7
+    },
+    {
+      "name": "BenchmarkStreamShapes/batch-50KB/sonic",
+      "nsMin": 14600764,
+      "mbps": 432.43
+    },
+    {
+      "name": "BenchmarkStreamShapes/batch-50KB/ours",
+      "nsMin": 16990308,
+      "mbps": 371.62
+    },
+    {
+      "name": "BenchmarkRepeatedLookups/q=1/ours",
+      "nsMin": 166795
+    },
+    {
+      "name": "BenchmarkShapeValid/twitter/stdlib",
+      "nsMin": 1333328,
+      "mbps": 473.64
+    },
+    {
+      "name": "BenchmarkMarshalDecoded/apache_builds/unsorted/ours",
+      "nsMin": 108202,
+      "mbps": 1176.27
+    },
+    {
+      "name": "BenchmarkUnmarshalCitmStruct/jsoniter",
+      "nsMin": 2319828,
+      "mbps": 744.54
+    },
+    {
+      "name": "BenchmarkEquivalentWork/unvalidated/ours-Scan+Get",
+      "nsMin": 164712
+    },
+    {
+      "name": "BenchmarkArrayDepth/d16/goccy",
+      "nsMin": 1591,
+      "mbps": 20.74
+    },
+    {
+      "name": "BenchmarkTextOps/apache_builds/Compact/ours",
+      "nsMin": 87226,
+      "mbps": 1459.14
+    },
+    {
+      "name": "BenchmarkMarshalDecoded/canada/sorted/sonic-std",
+      "nsMin": 4272038,
+      "mbps": 526.93
+    },
+    {
+      "name": "BenchmarkUnmarshalAny/marine_ik/goccy",
+      "nsMin": 19465325,
+      "mbps": 153.27
+    },
+    {
+      "name": "BenchmarkRepeatedLookups/q=10/gjson-parsed",
+      "nsMin": 1555059
+    },
+    {
+      "name": "BenchmarkRepeatedLookups/q=1000/gjson-parsed",
+      "nsMin": 163238446
+    },
+    {
+      "name": "BenchmarkCorpus/citm/goccy",
+      "nsMin": 4635209,
+      "mbps": 372.63
+    },
+    {
+      "name": "BenchmarkTextOps/instruments/Valid/sonic",
+      "nsMin": 89553,
+      "mbps": 2460.51
+    },
+    {
+      "name": "BenchmarkMarshalMap/int/n=64/goccy",
+      "nsMin": 4627,
+      "mbps": 300.84
+    },
+    {
+      "name": "BenchmarkShapeValid/github_events/stdlib",
+      "nsMin": 128599,
+      "mbps": 506.47
+    },
+    {
+      "name": "BenchmarkValidUTF8/n=8192/unicode/simd",
+      "nsMin": 685.1
+    },
+    {
+      "name": "BenchmarkEasyjson/unmarshal-twitter",
+      "nsMin": 1220449,
+      "mbps": 517.44
+    },
+    {
+      "name": "BenchmarkShapeValid/instruments/sonic",
+      "nsMin": 89130,
+      "mbps": 2472.18
+    },
+    {
+      "name": "BenchmarkMarshalMap/struct/n=64/stdlib",
+      "nsMin": 13147,
+      "mbps": 346.84
+    },
+    {
+      "name": "BenchmarkMarshalMap/struct/n=16/unsorted-sonic",
+      "nsMin": 828.1,
+      "mbps": 1362.11
+    },
+    {
+      "name": "BenchmarkMarshalMap/struct/n=64/unsorted-ours",
+      "nsMin": 4801,
+      "mbps": 949.87
+    },
+    {
+      "name": "BenchmarkWhy/q=100/gjson-rescans",
+      "nsMin": 176420
+    },
+    {
+      "name": "BenchmarkMarshalDecoded/github_events/sorted/sonic-std",
+      "nsMin": 60101,
+      "mbps": 1083.7
+    },
+    {
+      "name": "BenchmarkGetField/n=10000/jsonparser",
+      "nsMin": 46.2,
+      "mbps": 25304091.08
+    },
+    {
+      "name": "BenchmarkEasyjson/unmarshal-canada",
+      "nsMin": 6300508,
+      "mbps": 357.28
+    },
+    {
+      "name": "BenchmarkSelectivity/w128/stdlib",
+      "nsMin": 14371,
+      "mbps": 211.12
+    },
+    {
+      "name": "BenchmarkTextOps/mesh/Valid/stdlib",
+      "nsMin": 1375328,
+      "mbps": 526.13
+    },
+    {
+      "name": "BenchmarkReadme/n=100/gjson-Valid+Get",
+      "nsMin": 6571,
+      "mbps": 1694.37
+    },
+    {
+      "name": "BenchmarkMarshalDecoded/canada/sorted/ours",
+      "nsMin": 1824244,
+      "mbps": 1233.96
+    },
+    {
+      "name": "BenchmarkShapeDecodeMap/twitter/ours",
+      "nsMin": 1096503,
+      "mbps": 575.94
+    },
+    {
+      "name": "BenchmarkShapeDecodeMap/gsoc-2018/ours",
+      "nsMin": 2289529,
+      "mbps": 1453.5
+    },
+    {
+      "name": "BenchmarkTextOps/marine_ik/Valid/goccy-is-a-decode",
+      "nsMin": 19912784,
+      "mbps": 149.83
+    },
+    {
+      "name": "BenchmarkEscapeScan/n=16/kernel",
+      "nsMin": 14.33
+    },
+    {
+      "name": "BenchmarkSMLUnmarshal/large/sonic",
+      "nsMin": 33120,
+      "mbps": 849.12
+    },
+    {
+      "name": "BenchmarkMarshalDecoded/mesh/sorted/sonic-std",
+      "nsMin": 1078389,
+      "mbps": 671
+    },
+    {
+      "name": "BenchmarkMarshalDecoded/marine_ik/unsorted/sonic",
+      "nsMin": 5635165,
+      "mbps": 529.44
+    },
+    {
+      "name": "BenchmarkTextOps/github_events/Compact/ours",
+      "nsMin": 27748,
+      "mbps": 2347.3
+    },
+    {
+      "name": "BenchmarkTextOps/github_events/Valid/stdlib",
+      "nsMin": 126804,
+      "mbps": 513.64
+    },
+    {
+      "name": "BenchmarkShapeValid/mesh/ours",
+      "nsMin": 465512,
+      "mbps": 1554.41
+    },
+    {
+      "name": "BenchmarkUnmarshalAny/gsoc-2018/ours",
+      "nsMin": 2305730,
+      "mbps": 1443.29
+    },
+    {
+      "name": "BenchmarkMarshalDecoded/canada/sorted/stdlib",
+      "nsMin": 7556004,
+      "mbps": 297.92
+    },
+    {
+      "name": "BenchmarkMarshalMap/string/n=4/goccy",
+      "nsMin": 295.6,
+      "mbps": 855.98
+    },
+    {
+      "name": "BenchmarkTextOps/instruments/Valid/stdlib",
+      "nsMin": 420348,
+      "mbps": 524.2
+    },
+    {
+      "name": "BenchmarkMarshalDecoded/numbers/sorted/ours",
+      "nsMin": 328682,
+      "mbps": 456.75
+    },
+    {
+      "name": "BenchmarkEasyjson/marshal-twitter",
+      "nsMin": 92307,
+      "mbps": 1270.58
+    },
+    {
+      "name": "BenchmarkSMLMarshal/medium/sonic",
+      "nsMin": 170,
+      "mbps": 1094.28
+    },
+    {
+      "name": "BenchmarkArrayDepth/d64/stdlib",
+      "nsMin": 3684,
+      "mbps": 35.02
+    },
+    {
+      "name": "BenchmarkEquivalentWork/validating/gjson-Valid+Get",
+      "nsMin": 651817
+    },
+    {
+      "name": "BenchmarkCorpus/twitter/gjson-Valid",
+      "nsMin": 270855,
+      "mbps": 2331.56
+    },
+    {
+      "name": "BenchmarkShapeDecodeMap/marine_ik/ours",
+      "nsMin": 7066676,
+      "mbps": 422.19
+    },
+    {
+      "name": "BenchmarkArrayDepth/d16/sonic",
+      "nsMin": 1024,
+      "mbps": 32.22
+    },
+    {
+      "name": "BenchmarkDepth/d16/sonic",
+      "nsMin": 1589,
+      "mbps": 64.83
+    },
+    {
+      "name": "BenchmarkShapeDecodeMap/instruments/stdlib",
+      "nsMin": 1208105,
+      "mbps": 182.39
+    },
+    {
+      "name": "BenchmarkMarshalMap/string/n=64/goccy",
+      "nsMin": 5330,
+      "mbps": 756.65
+    },
+    {
+      "name": "BenchmarkSetPathRow/deep/sjson",
+      "nsMin": 271784,
+      "mbps": 2323.59
+    },
+    {
+      "name": "BenchmarkArrayDepthValid/d256/sonic",
+      "nsMin": 898.1,
+      "mbps": 571.23
+    },
+    {
+      "name": "BenchmarkSMLUnmarshal/small/sonic",
+      "nsMin": 384.6,
+      "mbps": 491.41
+    },
+    {
+      "name": "BenchmarkReadme/n=100/ours-Scan",
+      "nsMin": 1791,
+      "mbps": 6216.23
+    },
+    {
+      "name": "BenchmarkMarshalMap/struct/n=4/unsorted-ours",
+      "nsMin": 369.4,
+      "mbps": 755.24
+    },
+    {
+      "name": "BenchmarkMarshalMap/struct/n=16/ours",
+      "nsMin": 1403,
+      "mbps": 804.27
+    },
+    {
+      "name": "BenchmarkSMLUnmarshal/large/ours",
+      "nsMin": 19572,
+      "mbps": 1436.94
+    },
+    {
+      "name": "BenchmarkTextOps/instruments/Indent/stdlib",
+      "nsMin": 612969,
+      "mbps": 359.47
+    },
+    {
+      "name": "BenchmarkUnmarshalCitmStruct/goccy",
+      "nsMin": 940225,
+      "mbps": 1837.01
+    },
+    {
+      "name": "BenchmarkMarshalIndentRow/indent/segmentio",
+      "nsMin": 490897,
+      "mbps": 286.47
+    },
+    {
+      "name": "BenchmarkMarshalMap/int/n=256/stdlib",
+      "nsMin": 35959,
+      "mbps": 159.32
+    },
+    {
+      "name": "BenchmarkGetField/n=10000/minio",
+      "nsMin": 1991080,
+      "mbps": 587.18
+    },
+    {
+      "name": "BenchmarkTextOps/marine_ik/Indent/ours",
+      "nsMin": 5974242,
+      "mbps": 499.39
+    },
+    {
+      "name": "BenchmarkUnmarshalCanadaStruct/segmentio",
+      "nsMin": 5516989,
+      "mbps": 408.02
+    },
+    {
+      "name": "BenchmarkMarshalIndentRow/indent/goccy",
+      "nsMin": 121195,
+      "mbps": 1160.35
+    },
+    {
+      "name": "BenchmarkMarshalStruct/ours-opts=validate",
+      "nsMin": 51090,
+      "mbps": 2295.63
+    },
+    {
+      "name": "BenchmarkShapeDecodeMap/numbers/ours",
+      "nsMin": 279019,
+      "mbps": 538.04
+    },
+    {
+      "name": "BenchmarkCorpus/citm/minio",
+      "nsMin": 633048,
+      "mbps": 2728.39
+    },
+    {
+      "name": "BenchmarkEquivalentWork/unvalidated/gjson-Get",
+      "nsMin": 52.68
+    },
+    {
+      "name": "BenchmarkReadme/n=10000/ours-Scan",
+      "nsMin": 160573,
+      "mbps": 7280.9
+    },
+    {
+      "name": "BenchmarkTextOps/numbers/Valid/sonic",
+      "nsMin": 71237,
+      "mbps": 2107.38
+    },
+    {
+      "name": "BenchmarkMarshalDecoded/apache_builds/sorted/sonic-std",
+      "nsMin": 149444,
+      "mbps": 851.66
+    },
+    {
+      "name": "BenchmarkShapeDecodeMap/numbers/goccy",
+      "nsMin": 732594,
+      "mbps": 204.92
+    },
+    {
+      "name": "BenchmarkUnmarshalAny/numbers/goccy",
+      "nsMin": 740545,
+      "mbps": 202.72
+    },
+    {
+      "name": "BenchmarkMarshalMap/int/n=4/ours",
+      "nsMin": 224.3,
+      "mbps": 370.07
+    },
+    {
+      "name": "BenchmarkMarshalStruct/jsoniter",
+      "nsMin": 120631,
+      "mbps": 972.24
+    },
+    {
+      "name": "BenchmarkValidUTF8/n=256/unicode/simd",
+      "nsMin": 25.32
+    },
+    {
+      "name": "BenchmarkMarshalMap/int/n=256/goccy",
+      "nsMin": 24916,
+      "mbps": 229.93
+    },
+    {
+      "name": "BenchmarkWidgetGet/fastjson",
+      "nsMin": 283.7
+    },
+    {
+      "name": "BenchmarkMarshalDecoded/numbers/sorted/goccy",
+      "nsMin": 483427,
+      "mbps": 310.54
+    },
+    {
+      "name": "BenchmarkUnmarshalAny/numbers/stdlib",
+      "nsMin": 930291,
+      "mbps": 161.37
+    },
+    {
+      "name": "BenchmarkMarshalMap/string/n=64/stdlib",
+      "nsMin": 8949,
+      "mbps": 450.64
+    },
+    {
+      "name": "BenchmarkUnmarshalAny/citm/stdlib",
+      "nsMin": 8150956,
+      "mbps": 211.9
+    },
+    {
+      "name": "BenchmarkTextOps/numbers/Valid/goccy-is-a-decode",
+      "nsMin": 811056,
+      "mbps": 185.1
+    },
+    {
+      "name": "BenchmarkParallelTwitterStruct/stdlib",
+      "nsMin": 263003,
+      "mbps": 2401.17
+    },
+    {
+      "name": "BenchmarkTextOps/citm/Valid/goccy-is-a-decode",
+      "nsMin": 4405659,
+      "mbps": 392.04
+    },
+    {
+      "name": "BenchmarkAccessShape/late/jsonparser",
+      "nsMin": 833309
+    },
+    {
+      "name": "BenchmarkMarshalMap/struct/n=16/goccy",
+      "nsMin": 1961,
+      "mbps": 575.18
+    },
+    {
+      "name": "BenchmarkDepthValid/d256/goccy",
+      "nsMin": 37788,
+      "mbps": 40.83
+    },
+    {
+      "name": "BenchmarkTextOps/marine_ik/Valid/stdlib",
+      "nsMin": 5819313,
+      "mbps": 512.68
+    },
+    {
+      "name": "BenchmarkSMLMarshal/small/stdlib",
+      "nsMin": 206.2,
+      "mbps": 649.92
+    },
+    {
+      "name": "BenchmarkShapeValid/marine_ik/ours",
+      "nsMin": 1840061,
+      "mbps": 1621.4
+    },
+    {
+      "name": "BenchmarkUnmarshalAny/citm/ours",
+      "nsMin": 2036309,
+      "mbps": 848.2
+    },
+    {
+      "name": "BenchmarkTextOps/apache_builds/Valid/sonic",
+      "nsMin": 41380,
+      "mbps": 3075.76
+    },
+    {
+      "name": "BenchmarkDepth/d4/stdlib",
+      "nsMin": 711.1,
+      "mbps": 43.59
+    },
+    {
+      "name": "BenchmarkShapeValid/citm/stdlib",
+      "nsMin": 3173835,
+      "mbps": 544.2
+    },
+    {
+      "name": "BenchmarkShapeDecodeMap/mesh/ours",
+      "nsMin": 1862892,
+      "mbps": 388.43
+    },
+    {
+      "name": "BenchmarkTextOps/canada/Compact/ours",
+      "nsMin": 968709,
+      "mbps": 2323.76
+    },
+    {
+      "name": "BenchmarkUnmarshalAny/marine_ik/sonic",
+      "nsMin": 7739583,
+      "mbps": 385.48
+    },
+    {
+      "name": "BenchmarkValidUTF8/n=256/ascii/simd",
+      "nsMin": 6.602
+    },
+    {
+      "name": "BenchmarkSelectivity/w128/sonic",
+      "nsMin": 7062,
+      "mbps": 429.61
+    },
+    {
+      "name": "BenchmarkMarshalMap/int/n=4/unsorted-ours",
+      "nsMin": 217.7,
+      "mbps": 381.26
+    },
+    {
+      "name": "BenchmarkArrayDepthValid/d4/ours",
+      "nsMin": 121.5,
+      "mbps": 74.06
+    },
+    {
+      "name": "BenchmarkShapeValid/twitter/goccy",
+      "nsMin": 3242291,
+      "mbps": 194.77
+    },
+    {
+      "name": "BenchmarkShapeValid/marine_ik/sonic",
+      "nsMin": 2144912,
+      "mbps": 1390.95
+    },
+    {
+      "name": "BenchmarkEscapeScan/n=32/word",
+      "nsMin": 18.36
+    },
+    {
+      "name": "BenchmarkTextOps/apache_builds/Compact/stdlib",
+      "nsMin": 338401,
+      "mbps": 376.11
+    },
+    {
+      "name": "BenchmarkShapeValid/gsoc-2018/sonic",
+      "nsMin": 304766,
+      "mbps": 10919.31
+    },
+    {
+      "name": "BenchmarkSMLMarshal/medium/jsoniter",
+      "nsMin": 220.4,
+      "mbps": 843.93
+    },
+    {
+      "name": "BenchmarkMarshalMap/struct/n=256/sonic-std",
+      "nsMin": 21615,
+      "mbps": 862.03
+    },
+    {
+      "name": "BenchmarkShapeValid/mesh.pretty/stdlib",
+      "nsMin": 2764188,
+      "mbps": 570.64
+    },
+    {
+      "name": "BenchmarkParallelTwitterStruct/ours",
+      "nsMin": 23109,
+      "mbps": 27328.15
+    },
+    {
+      "name": "BenchmarkUnmarshalAny/instruments/sonic",
+      "nsMin": 377000,
+      "mbps": 584.47
+    },
+    {
+      "name": "BenchmarkTextOps/citm/Valid/stdlib",
+      "nsMin": 3165266,
+      "mbps": 545.67
+    },
+    {
+      "name": "BenchmarkTextOps/marine_ik/Indent/stdlib",
+      "nsMin": 11908730,
+      "mbps": 250.53
+    },
+    {
+      "name": "BenchmarkDepthValid/d64/sonic",
+      "nsMin": 483.4,
+      "mbps": 808.87
+    },
+    {
+      "name": "BenchmarkDepthValid/d16/goccy",
+      "nsMin": 2388,
+      "mbps": 43.13
+    },
+    {
+      "name": "BenchmarkStreamShapes/tweet-2KB/goccy",
+      "nsMin": 19460565,
+      "mbps": 323.29
+    },
+    {
+      "name": "BenchmarkShapeValid/update-center/ours",
+      "nsMin": 78812,
+      "mbps": 6765.19
+    },
+    {
+      "name": "BenchmarkRepeatedLookups/q=10/ours",
+      "nsMin": 441606
+    },
+    {
+      "name": "BenchmarkTextOps/mesh.pretty/Valid/stdlib",
+      "nsMin": 2759894,
+      "mbps": 571.53
+    },
+    {
+      "name": "BenchmarkMarshalDecoded/github_events/sorted/goccy",
+      "nsMin": 117278,
+      "mbps": 555.36
+    },
+    {
+      "name": "BenchmarkStreamEncode/encode/sonic",
+      "nsMin": 8373376,
+      "mbps": 486.11
+    },
+    {
+      "name": "BenchmarkMarshalDecoded/instruments/sorted/ours",
+      "nsMin": 242714,
+      "mbps": 907.84
+    },
+    {
+      "name": "BenchmarkShapeValid/github_events/goccy",
+      "nsMin": 192955,
+      "mbps": 337.55
+    },
+    {
+      "name": "BenchmarkArrayDepthValid/d256/goccy",
+      "nsMin": 28536,
+      "mbps": 17.98
+    },
+    {
+      "name": "BenchmarkShapeDecodeMap/update-center/stdlib",
+      "nsMin": 3310829,
+      "mbps": 161.04
+    },
+    {
+      "name": "BenchmarkValidUTF8/n=64/ascii/stdlib",
+      "nsMin": 5.749
+    },
+    {
+      "name": "BenchmarkArrayDepth/d16/stdlib",
+      "nsMin": 891.5,
+      "mbps": 37.01
+    },
+    {
+      "name": "BenchmarkShapeValid/canada/sonic",
+      "nsMin": 970002,
+      "mbps": 2320.67
+    },
+    {
+      "name": "BenchmarkMarshalMap/string/n=4/stdlib",
+      "nsMin": 479.9,
+      "mbps": 527.21
+    },
+    {
+      "name": "BenchmarkTextOps/twitter/Valid/goccy-is-a-decode",
+      "nsMin": 3271347,
+      "mbps": 193.04
+    },
+    {
+      "name": "BenchmarkSmall/config-2KB/fastjson",
+      "nsMin": 1004,
+      "mbps": 1685.76
+    },
+    {
+      "name": "BenchmarkValidUTF8/n=32/unicode/stdlib",
+      "nsMin": 16.5
+    },
+    {
+      "name": "BenchmarkShapeValid/mesh/goccy",
+      "nsMin": 5043096,
+      "mbps": 143.48
+    },
+    {
+      "name": "BenchmarkAccessShape/early/ours",
+      "nsMin": 158214
+    },
+    {
+      "name": "BenchmarkDepth/d64/sonic",
+      "nsMin": 5465,
+      "mbps": 71.55
+    },
+    {
+      "name": "BenchmarkEquivalentWork/validating/ours-Parse+Get",
+      "nsMin": 769705
+    },
+    {
+      "name": "BenchmarkMarshalDecoded/github_events/unsorted/ours",
+      "nsMin": 45068,
+      "mbps": 1445.18
+    },
+    {
+      "name": "BenchmarkShapeValid/apache_builds/ours",
+      "nsMin": 16449,
+      "mbps": 7737.69
+    },
+    {
+      "name": "BenchmarkShapeDecodeMap/apache_builds/goccy",
+      "nsMin": 302860,
+      "mbps": 420.24
+    },
+    {
+      "name": "BenchmarkArrayDepth/d256/ours",
+      "nsMin": 14737,
+      "mbps": 34.81
+    },
+    {
+      "name": "BenchmarkMarshalDecoded/gsoc-2018/sorted/sonic-std",
+      "nsMin": 1946132,
+      "mbps": 1709.97
+    },
+    {
+      "name": "BenchmarkUnmarshalAny/canada/stdlib",
+      "nsMin": 14404801,
+      "mbps": 156.27
+    },
+    {
+      "name": "BenchmarkTextOps/instruments/Compact/ours",
+      "nsMin": 165329,
+      "mbps": 1332.77
+    },
+    {
+      "name": "BenchmarkShapeDecodeMap/mesh/sonic",
+      "nsMin": 1873118,
+      "mbps": 386.31
+    },
+    {
+      "name": "BenchmarkArrayDepthValid/d16/stdlib",
+      "nsMin": 127.2,
+      "mbps": 259.43
+    },
+    {
+      "name": "BenchmarkValidUTF8/n=16/unicode/stdlib",
+      "nsMin": 8.196
+    },
+    {
+      "name": "BenchmarkStreamShapes/tweet-2KB/sonic",
+      "nsMin": 11963725,
+      "mbps": 525.88
+    },
+    {
+      "name": "BenchmarkUnmarshalAny/update-center/ours",
+      "nsMin": 1387900,
+      "mbps": 384.16
+    },
+    {
+      "name": "BenchmarkMarshalStruct/sonic-std",
+      "nsMin": 30912,
+      "mbps": 3794.08
+    },
+    {
+      "name": "BenchmarkArrayDepthValid/d256/ours",
+      "nsMin": 3249,
+      "mbps": 157.91
+    },
+    {
+      "name": "BenchmarkShapeValid/mesh/sonic",
+      "nsMin": 508495,
+      "mbps": 1423.02
+    },
+    {
+      "name": "BenchmarkSelectivity/w32/sonic",
+      "nsMin": 1471,
+      "mbps": 449.35
+    },
+    {
+      "name": "BenchmarkTextOps/mesh.pretty/Compact/stdlib",
+      "nsMin": 3793898,
+      "mbps": 415.76
+    },
+    {
+      "name": "BenchmarkMarshalDecoded/update-center/unsorted/ours",
+      "nsMin": 661757,
+      "mbps": 805.7
+    },
+    {
+      "name": "BenchmarkShapeDecodeMap/github_events/stdlib",
+      "nsMin": 337478,
+      "mbps": 193
+    },
+    {
+      "name": "BenchmarkUnmarshalStruct/stdlib",
+      "nsMin": 2678836,
+      "mbps": 235.74
+    },
+    {
+      "name": "BenchmarkTextOps/marine_ik/Valid/ours",
+      "nsMin": 1848525,
+      "mbps": 1613.97
+    },
+    {
+      "name": "BenchmarkUnmarshalAny/mesh.pretty/goccy",
+      "nsMin": 5147053,
+      "mbps": 306.46
+    },
+    {
+      "name": "BenchmarkSelectivity/w8/stdlib",
+      "nsMin": 890.6,
+      "mbps": 107.79
+    },
+    {
+      "name": "BenchmarkMarshalMap/int/n=4/sonic-std",
+      "nsMin": 260.9,
+      "mbps": 318.13
+    },
+    {
+      "name": "BenchmarkTextOps/update-center/Compact/stdlib",
+      "nsMin": 1414536,
+      "mbps": 376.93
+    },
+    {
+      "name": "BenchmarkWhy/q=100/ours-index-once",
+      "nsMin": 192891
+    },
+    {
+      "name": "BenchmarkGetField/n=10000/goccy",
+      "nsMin": 8960996,
+      "mbps": 130.47
+    },
+    {
+      "name": "BenchmarkTextOps/apache_builds/Valid/stdlib",
+      "nsMin": 248268,
+      "mbps": 512.65
+    },
+    {
+      "name": "BenchmarkValidUTF8/n=16/unicode/simd",
+      "nsMin": 10.28
+    },
+    {
+      "name": "BenchmarkTextOps/gsoc-2018/Compact/ours",
+      "nsMin": 1042452,
+      "mbps": 3192.31
+    },
+    {
+      "name": "BenchmarkArrayDepthValid/d64/ours",
+      "nsMin": 752.1,
+      "mbps": 171.52
+    },
+    {
+      "name": "BenchmarkSMLUnmarshal/small/stdlib",
+      "nsMin": 1370,
+      "mbps": 137.95
+    },
+    {
+      "name": "BenchmarkShapeDecodeMap/mesh.pretty/sonic",
+      "nsMin": 2254864,
+      "mbps": 699.53
+    },
+    {
+      "name": "BenchmarkTextOps/update-center/Valid/ours",
+      "nsMin": 78171,
+      "mbps": 6820.67
+    },
+    {
+      "name": "BenchmarkUnmarshalAny/apache_builds/stdlib",
+      "nsMin": 698037,
+      "mbps": 182.33
+    },
+    {
+      "name": "BenchmarkValidUTF8/n=64/ascii/simd",
+      "nsMin": 4.553
+    },
+    {
+      "name": "BenchmarkReadme/n=10000/goccy",
+      "nsMin": 9106732,
+      "mbps": 128.38
+    },
+    {
+      "name": "BenchmarkTextOps/canada/Valid/sonic",
+      "nsMin": 958664,
+      "mbps": 2348.11
+    },
+    {
+      "name": "BenchmarkShapeValid/apache_builds/stdlib",
+      "nsMin": 243252,
+      "mbps": 523.22
+    },
+    {
+      "name": "BenchmarkShapeValid/instruments/goccy",
+      "nsMin": 800209,
+      "mbps": 275.36
+    },
+    {
+      "name": "BenchmarkSMLMarshal/small/ours",
+      "nsMin": 82.88,
+      "mbps": 1616.71
+    },
+    {
+      "name": "BenchmarkUnmarshalAny/gsoc-2018/sonic",
+      "nsMin": 1429758,
+      "mbps": 2327.55
+    },
+    {
+      "name": "BenchmarkStreamEncode/encode/goccy",
+      "nsMin": 7030839,
+      "mbps": 578.93
+    },
+    {
+      "name": "BenchmarkUnmarshalFloatSlice/sonic",
+      "nsMin": 2159352,
+      "mbps": 971.21
+    },
+    {
+      "name": "BenchmarkMarshalDecoded/update-center/sorted/stdlib",
+      "nsMin": 2111177,
+      "mbps": 252.55
+    },
+    {
+      "name": "BenchmarkSMLUnmarshal/large/segmentio",
+      "nsMin": 28632,
+      "mbps": 982.22
+    },
+    {
+      "name": "BenchmarkMarshalMap/struct/n=16/sonic-std",
+      "nsMin": 1453,
+      "mbps": 776.43
+    },
+    {
+      "name": "BenchmarkMarshalDecoded/twitter/sorted/stdlib",
+      "nsMin": 2082434,
+      "mbps": 303.26
+    },
+    {
+      "name": "BenchmarkMarshalDecoded/instruments/sorted/stdlib",
+      "nsMin": 798220,
+      "mbps": 276.05
+    },
+    {
+      "name": "BenchmarkShapeValid/marine_ik/goccy",
+      "nsMin": 19560423,
+      "mbps": 152.53
+    },
+    {
+      "name": "BenchmarkShapeDecodeMap/canada/sonic",
+      "nsMin": 6172807,
+      "mbps": 364.67
+    },
+    {
+      "name": "BenchmarkTextOps/instruments/Valid/goccy-is-a-decode",
+      "nsMin": 794951,
+      "mbps": 277.18
+    },
+    {
+      "name": "BenchmarkGetField/n=1000/gjson",
+      "nsMin": 51.36,
+      "mbps": 2218768.92
+    },
+    {
+      "name": "BenchmarkUnmarshalAny/apache_builds/goccy",
+      "nsMin": 303348,
+      "mbps": 419.57
+    },
+    {
+      "name": "BenchmarkMarshalMap/int/n=16/ours",
+      "nsMin": 796.2,
+      "mbps": 421.98
+    },
+    {
+      "name": "BenchmarkReadme/n=1000/minio",
+      "nsMin": 216585,
+      "mbps": 526.12
+    },
+    {
+      "name": "BenchmarkSelectivity/w8/ours",
+      "nsMin": 309.4,
+      "mbps": 310.25
+    },
+    {
+      "name": "BenchmarkMarshalDecoded/citm/sorted/stdlib",
+      "nsMin": 3124157,
+      "mbps": 552.85
+    },
+    {
+      "name": "BenchmarkShapeDecodeMap/instruments/goccy",
+      "nsMin": 723350,
+      "mbps": 304.62
+    },
+    {
+      "name": "BenchmarkUnmarshalCitmStruct/ours",
+      "nsMin": 1060106,
+      "mbps": 1629.27
+    },
+    {
+      "name": "BenchmarkTextOps/twitter/Valid/stdlib",
+      "nsMin": 1289437,
+      "mbps": 489.76
+    },
+    {
+      "name": "BenchmarkShapeValid/update-center/goccy",
+      "nsMin": 2435916,
+      "mbps": 218.88
+    },
+    {
+      "name": "BenchmarkDepth/d4/goccy",
+      "nsMin": 635.8,
+      "mbps": 48.75
+    },
+    {
+      "name": "BenchmarkTextOps/gsoc-2018/Compact/stdlib",
+      "nsMin": 8294609,
+      "mbps": 401.2
+    },
+    {
+      "name": "BenchmarkShapeDecodeMap/gsoc-2018/goccy",
+      "nsMin": 4241479,
+      "mbps": 784.59
+    },
+    {
+      "name": "BenchmarkUnmarshalCanadaStruct/sonic",
+      "nsMin": 2550963,
+      "mbps": 882.43
+    },
+    {
+      "name": "BenchmarkMarshalMap/string/n=64/ours",
+      "nsMin": 4083,
+      "mbps": 987.71
+    },
+    {
+      "name": "BenchmarkMarshalDecoded/gsoc-2018/unsorted/sonic",
+      "nsMin": 2040030,
+      "mbps": 1631.27
+    },
+    {
+      "name": "BenchmarkTextOps/twitter/Compact/stdlib",
+      "nsMin": 1781329,
+      "mbps": 354.52
+    },
+    {
+      "name": "BenchmarkSmall/tiny-64B/minio",
+      "nsMin": 190,
+      "mbps": 173.66
+    },
+    {
+      "name": "BenchmarkTextOps/mesh/Valid/goccy-is-a-decode",
+      "nsMin": 5090334,
+      "mbps": 142.15
+    },
+    {
+      "name": "BenchmarkUnmarshalAny/update-center/goccy",
+      "nsMin": 1865314,
+      "mbps": 285.84
+    },
+    {
+      "name": "BenchmarkArrayDepth/d4/ours",
+      "nsMin": 505,
+      "mbps": 17.82
+    },
+    {
+      "name": "BenchmarkMarshalMap/int/n=64/stdlib",
+      "nsMin": 7233,
+      "mbps": 192.45
+    },
+    {
+      "name": "BenchmarkShapeDecodeMap/gsoc-2018/stdlib",
+      "nsMin": 12318982,
+      "mbps": 270.14
+    },
+    {
+      "name": "BenchmarkMarshalDecoded/citm/sorted/goccy",
+      "nsMin": 2388982,
+      "mbps": 722.99
+    },
+    {
+      "name": "BenchmarkMarshalStruct/ours-opts=both",
+      "nsMin": 47028,
+      "mbps": 2493.88
+    },
+    {
+      "name": "BenchmarkWidgetGet/ours-second-query",
+      "nsMin": 143.1
+    },
+    {
+      "name": "BenchmarkDepthValid/d16/sonic",
+      "nsMin": 135.3,
+      "mbps": 761.13
+    },
+    {
+      "name": "BenchmarkSmall/tiny-64B/fastjson",
+      "nsMin": 37.65,
+      "mbps": 876.45
+    },
+    {
+      "name": "BenchmarkAccessShape/late/ours",
+      "nsMin": 218589
+    },
+    {
+      "name": "BenchmarkTextOps/mesh.pretty/Valid/ours",
+      "nsMin": 535092,
+      "mbps": 2947.81
+    },
+    {
+      "name": "BenchmarkTextOps/numbers/Compact/stdlib",
+      "nsMin": 324373,
+      "mbps": 462.81
+    },
+    {
+      "name": "BenchmarkShapeValid/instruments/ours",
+      "nsMin": 44182,
+      "mbps": 4987.19
+    },
+    {
+      "name": "BenchmarkMarshalDecoded/apache_builds/sorted/ours",
+      "nsMin": 107024,
+      "mbps": 1189.22
+    },
+    {
+      "name": "BenchmarkMarshalDecoded/apache_builds/sorted/goccy",
+      "nsMin": 218095,
+      "mbps": 583.58
+    },
+    {
+      "name": "BenchmarkSmall/config-2KB/stdlib-Valid",
+      "nsMin": 3312,
+      "mbps": 511.22
+    },
+    {
+      "name": "BenchmarkTextOps/mesh/Compact/ours",
+      "nsMin": 804190,
+      "mbps": 899.78
+    },
+    {
+      "name": "BenchmarkSelectivity/w512/sonic",
+      "nsMin": 29832,
+      "mbps": 449.25
+    },
+    {
+      "name": "BenchmarkSetPathRow/deep/ours",
+      "nsMin": 314754,
+      "mbps": 2006.38
+    },
+    {
+      "name": "BenchmarkArrayDepthValid/d64/sonic",
+      "nsMin": 249.8,
+      "mbps": 516.32
+    },
+    {
+      "name": "BenchmarkUnmarshalFloatSlice/jsoniter",
+      "nsMin": 9428285,
+      "mbps": 222.44
+    },
+    {
+      "name": "BenchmarkSmall/small-200B/minio",
+      "nsMin": 323.9,
+      "mbps": 348.82
+    },
+    {
+      "name": "BenchmarkDepth/d4/sonic",
+      "nsMin": 523.5,
+      "mbps": 59.22
+    },
+    {
+      "name": "BenchmarkMarshalMap/struct/n=16/unsorted-ours",
+      "nsMin": 1274,
+      "mbps": 885.29
+    },
+    {
+      "name": "BenchmarkMarshalMap/int/n=256/ours",
+      "nsMin": 13807,
+      "mbps": 414.94
+    },
+    {
+      "name": "BenchmarkDepthValid/d64/goccy",
+      "nsMin": 9274,
+      "mbps": 42.16
+    },
+    {
+      "name": "BenchmarkUnmarshalStruct/goccy",
+      "nsMin": 343684,
+      "mbps": 1837.49
+    },
+    {
+      "name": "BenchmarkTextOps/apache_builds/Indent/ours",
+      "nsMin": 119765,
+      "mbps": 1062.7
+    },
+    {
+      "name": "BenchmarkArrayDepthValid/d16/goccy",
+      "nsMin": 1687,
+      "mbps": 19.57
+    },
+    {
+      "name": "BenchmarkTextOps/marine_ik/Valid/sonic",
+      "nsMin": 2139361,
+      "mbps": 1394.56
+    },
+    {
+      "name": "BenchmarkReadme/n=10000/ours-Parse",
+      "nsMin": 786586,
+      "mbps": 1486.32
+    },
+    {
+      "name": "BenchmarkMarshalMap/int/n=16/unsorted-sonic",
+      "nsMin": 404,
+      "mbps": 831.77
+    },
+    {
+      "name": "BenchmarkUnmarshalAny/numbers/ours",
+      "nsMin": 285210,
+      "mbps": 526.36
+    },
+    {
+      "name": "BenchmarkMarshalMap/struct/n=64/ours",
+      "nsMin": 5466,
+      "mbps": 834.21
+    },
+    {
+      "name": "BenchmarkShapeValid/marine_ik/stdlib",
+      "nsMin": 5720965,
+      "mbps": 521.5
+    },
+    {
+      "name": "BenchmarkShapeDecodeMap/numbers/sonic",
+      "nsMin": 271694,
+      "mbps": 552.55
+    },
+    {
+      "name": "BenchmarkDepthValid/d256/stdlib",
+      "nsMin": 3389,
+      "mbps": 455.32
+    },
+    {
+      "name": "BenchmarkArrayDepth/d4/stdlib",
+      "nsMin": 322.4,
+      "mbps": 27.91
+    },
+    {
+      "name": "BenchmarkMarshalStructGenerated/ours-generated-MarshalTo",
+      "nsMin": 42304,
+      "mbps": 2772.39
+    },
+    {
+      "name": "BenchmarkStreamDecodeLong/field=64",
+      "nsMin": 4936084,
+      "mbps": 1172.76
+    },
+    {
+      "name": "BenchmarkTextOps/mesh/Indent/stdlib",
+      "nsMin": 2231545,
+      "mbps": 324.26
+    },
+    {
+      "name": "BenchmarkCorpus/citm/ours-Scan",
+      "nsMin": 183514,
+      "mbps": 9411.83
+    },
+    {
+      "name": "BenchmarkReadme/n=10000/fastjson",
+      "nsMin": 1285017,
+      "mbps": 909.81
+    },
+    {
+      "name": "BenchmarkSMLMarshal/large/segmentio",
+      "nsMin": 1475,
+      "mbps": 1773.36
+    },
+    {
+      "name": "BenchmarkValidUTF8/n=128/unicode/simd",
+      "nsMin": 14.75
+    },
+    {
+      "name": "BenchmarkShapeDecodeMap/mesh/goccy",
+      "nsMin": 4628081,
+      "mbps": 156.35
+    },
+    {
+      "name": "BenchmarkTextOps/citm/Valid/sonic",
+      "nsMin": 434666,
+      "mbps": 3973.64
+    },
+    {
+      "name": "BenchmarkCorpus/canada/stdlib",
+      "nsMin": 14921290,
+      "mbps": 150.86
+    },
+    {
+      "name": "BenchmarkUnmarshalAny/twitter/stdlib",
+      "nsMin": 3306763,
+      "mbps": 190.98
+    },
+    {
+      "name": "BenchmarkUnmarshalAny/marine_ik/ours",
+      "nsMin": 6867860,
+      "mbps": 434.41
+    },
+    {
+      "name": "BenchmarkShapeDecodeMap/marine_ik/goccy",
+      "nsMin": 18583111,
+      "mbps": 160.55
+    },
+    {
+      "name": "BenchmarkTextOps/citm/Indent/stdlib",
+      "nsMin": 4342775,
+      "mbps": 397.72
+    },
+    {
+      "name": "BenchmarkUnmarshalAny/gsoc-2018/goccy",
+      "nsMin": 4191666,
+      "mbps": 793.92
+    },
+    {
+      "name": "BenchmarkCorpus/canada/goccy",
+      "nsMin": 12637425,
+      "mbps": 178.13
+    },
+    {
+      "name": "BenchmarkShapeDecodeMap/apache_builds/sonic",
+      "nsMin": 230028,
+      "mbps": 553.3
+    },
+    {
+      "name": "BenchmarkValidUTF8/n=16/ascii/simd",
+      "nsMin": 7.215
+    },
+    {
+      "name": "BenchmarkMarshalMap/string/n=256/unsorted-ours",
+      "nsMin": 12179,
+      "mbps": 1324.31
+    },
+    {
+      "name": "BenchmarkTextOps/github_events/Indent/ours",
+      "nsMin": 42402,
+      "mbps": 1536.06
+    },
+    {
+      "name": "BenchmarkArrayDepthValid/d64/goccy",
+      "nsMin": 7122,
+      "mbps": 18.11
+    },
+    {
+      "name": "BenchmarkCorpus/canada/gjson-Valid",
+      "nsMin": 1015451,
+      "mbps": 2216.8
+    },
+    {
+      "name": "BenchmarkMarshalMap/struct/n=4/goccy",
+      "nsMin": 535.1,
+      "mbps": 521.4
+    },
+    {
+      "name": "BenchmarkWhy/gjson.Get_alone_(stops_at_first_match)",
+      "nsMin": 52.34,
+      "mbps": 22336194.26
+    },
+    {
+      "name": "BenchmarkMarshalMap/struct/n=4/unsorted-sonic",
+      "nsMin": 285.7,
+      "mbps": 976.57
+    },
+    {
+      "name": "BenchmarkMarshalDecoded/marine_ik/sorted/ours",
+      "nsMin": 5033405,
+      "mbps": 592.73
+    },
+    {
+      "name": "BenchmarkCorpus/twitter/ours-Scan",
+      "nsMin": 48676,
+      "mbps": 12973.76
+    },
+    {
+      "name": "BenchmarkReadme/n=1000/ours-Scan",
+      "nsMin": 15335,
+      "mbps": 7430.8
+    },
+    {
+      "name": "BenchmarkGetField/n=10000/sonic",
+      "nsMin": 4990148,
+      "mbps": 234.29
+    },
+    {
+      "name": "BenchmarkShapeDecodeMap/citm/stdlib",
+      "nsMin": 8191342,
+      "mbps": 210.86
+    },
+    {
+      "name": "BenchmarkHandwritten/floor",
+      "nsMin": 58344
+    },
+    {
+      "name": "BenchmarkEscapeScan/n=128/word",
+      "nsMin": 71.83
+    },
+    {
+      "name": "BenchmarkUnmarshalAny/numbers/sonic",
+      "nsMin": 267965,
+      "mbps": 560.24
+    },
+    {
+      "name": "BenchmarkMarshalStruct/sonic-default-NOT-comparable",
+      "nsMin": 23639,
+      "mbps": 4961.5
+    },
+    {
+      "name": "BenchmarkTextOps/gsoc-2018/Valid/sonic",
+      "nsMin": 306128,
+      "mbps": 10870.71
+    },
+    {
+      "name": "BenchmarkUnmarshalStruct/sonic",
+      "nsMin": 399881,
+      "mbps": 1579.26
+    },
+    {
+      "name": "BenchmarkMarshalMap/int/n=256/sonic-std",
+      "nsMin": 14638,
+      "mbps": 391.38
+    },
+    {
+      "name": "BenchmarkTextOps/marine_ik/Compact/ours",
+      "nsMin": 2044867,
+      "mbps": 1459
+    },
+    {
+      "name": "BenchmarkTextOps/gsoc-2018/Indent/ours",
+      "nsMin": 1204123,
+      "mbps": 2763.7
+    },
+    {
+      "name": "BenchmarkUnmarshalAny/instruments/stdlib",
+      "nsMin": 1215135,
+      "mbps": 181.33
+    },
+    {
+      "name": "BenchmarkShapeDecodeMap/canada/goccy",
+      "nsMin": 12268781,
+      "mbps": 183.48
+    },
+    {
+      "name": "BenchmarkMarshalStruct/goccy",
+      "nsMin": 94593,
+      "mbps": 1239.87
+    },
+    {
+      "name": "BenchmarkArrayDepthValid/d16/sonic",
+      "nsMin": 70.85,
+      "mbps": 465.75
+    },
+    {
+      "name": "BenchmarkMarshalDecoded/mesh.pretty/unsorted/ours",
+      "nsMin": 1273653,
+      "mbps": 1238.45
+    },
+    {
+      "name": "BenchmarkDepthValid/d64/ours",
+      "nsMin": 413.9,
+      "mbps": 944.68
+    },
+    {
+      "name": "BenchmarkMarshalDecoded/mesh.pretty/sorted/goccy",
+      "nsMin": 2916200,
+      "mbps": 540.89
+    },
+    {
+      "name": "BenchmarkArrayDepth/d4/goccy",
+      "nsMin": 412.3,
+      "mbps": 21.83
+    },
+    {
+      "name": "BenchmarkShapeDecodeMap/mesh.pretty/ours",
+      "nsMin": 1922166,
+      "mbps": 820.61
+    },
+    {
+      "name": "BenchmarkValidUTF8/n=128/ascii/simd",
+      "nsMin": 5.273
+    },
+    {
+      "name": "BenchmarkReadme/n=10000/sonic",
+      "nsMin": 4939851,
+      "mbps": 236.67
+    },
+    {
+      "name": "BenchmarkTextOps/mesh/Compact/stdlib",
+      "nsMin": 1931316,
+      "mbps": 374.67
+    },
+    {
+      "name": "BenchmarkSelectivity/w128/goccy",
+      "nsMin": 1893,
+      "mbps": 1603.1
+    },
+    {
+      "name": "BenchmarkTextOps/apache_builds/Valid/goccy-is-a-decode",
+      "nsMin": 373873,
+      "mbps": 340.42
+    },
+    {
+      "name": "BenchmarkStreamShapes/batch-50KB/stdlib",
+      "nsMin": 36129886,
+      "mbps": 174.75
+    },
+    {
+      "name": "BenchmarkWhy/gjson.Valid_(scalar,_keeps_nothing)",
+      "nsMin": 649279,
+      "mbps": 1800.64
+    },
+    {
+      "name": "BenchmarkMarshalDecoded/mesh.pretty/unsorted/sonic",
+      "nsMin": 1068323,
+      "mbps": 1476.48
+    },
+    {
+      "name": "BenchmarkGetField/n=1000/minio",
+      "nsMin": 215425,
+      "mbps": 528.96
+    },
+    {
+      "name": "BenchmarkMarshalDecoded/marine_ik/sorted/stdlib",
+      "nsMin": 14343976,
+      "mbps": 207.99
+    },
+    {
+      "name": "BenchmarkDepthValid/d256/ours",
+      "nsMin": 1503,
+      "mbps": 1026.86
+    },
+    {
+      "name": "BenchmarkReadme/n=1000/sonic",
+      "nsMin": 483976,
+      "mbps": 235.45
+    },
+    {
+      "name": "BenchmarkReadme/n=10000/stdlib",
+      "nsMin": 9045881,
+      "mbps": 129.24
+    },
+    {
+      "name": "BenchmarkAccessShape/late/gjson",
+      "nsMin": 339821
+    },
+    {
+      "name": "BenchmarkColdStartUnmarshal/coldstart/ours",
+      "nsMin": 2778
+    },
+    {
+      "name": "BenchmarkTextOps/twitter/Indent/stdlib",
+      "nsMin": 1849241,
+      "mbps": 341.5
+    },
+    {
+      "name": "BenchmarkMarshalMap/int/n=16/sonic-std",
+      "nsMin": 948.6,
+      "mbps": 354.2
+    },
+    {
+      "name": "BenchmarkCorpus/twitter/goccy",
+      "nsMin": 1792220,
+      "mbps": 352.36
+    },
+    {
+      "name": "BenchmarkMarshalDecoded/instruments/sorted/goccy",
+      "nsMin": 575675,
+      "mbps": 382.76
+    },
+    {
+      "name": "BenchmarkTextOps/numbers/Valid/stdlib",
+      "nsMin": 249480,
+      "mbps": 601.75
+    },
+    {
+      "name": "BenchmarkUnmarshalScanned/ours-Scan+Unmarshal",
+      "nsMin": 226119,
+      "mbps": 2792.84
+    },
+    {
+      "name": "BenchmarkDepth/d256/stdlib",
+      "nsMin": 30454,
+      "mbps": 50.67
+    },
+    {
+      "name": "BenchmarkMarshalMap/int/n=256/unsorted-ours",
+      "nsMin": 10070,
+      "mbps": 568.9
+    },
+    {
+      "name": "BenchmarkUnmarshalAny/mesh/goccy",
+      "nsMin": 4673685,
+      "mbps": 154.82
+    },
+    {
+      "name": "BenchmarkUnmarshalAny/canada/goccy",
+      "nsMin": 12260749,
+      "mbps": 183.6
+    },
+    {
+      "name": "BenchmarkTextOps/twitter/Indent/ours",
+      "nsMin": 512473,
+      "mbps": 1232.29
+    },
+    {
+      "name": "BenchmarkWhy/q=1000/gjson-rescans",
+      "nsMin": 16656311
+    },
+    {
+      "name": "BenchmarkTextOps/mesh.pretty/Valid/sonic",
+      "nsMin": 826957,
+      "mbps": 1907.42
+    },
+    {
+      "name": "BenchmarkShapeDecodeMap/twitter/goccy",
+      "nsMin": 1709448,
+      "mbps": 369.43
+    },
+    {
+      "name": "BenchmarkStreamShapes/batch-50KB/goccy",
+      "nsMin": 27204164,
+      "mbps": 232.09
+    },
+    {
+      "name": "BenchmarkTextOps/citm/Indent/ours",
+      "nsMin": 1371838,
+      "mbps": 1259.04
+    },
+    {
+      "name": "BenchmarkMarshalDecoded/apache_builds/unsorted/sonic",
+      "nsMin": 137929,
+      "mbps": 922.76
+    },
+    {
+      "name": "BenchmarkTextOps/citm/Valid/ours",
+      "nsMin": 282531,
+      "mbps": 6113.33
+    },
+    {
+      "name": "BenchmarkMarshalDecoded/numbers/unsorted/ours",
+      "nsMin": 328145,
+      "mbps": 457.49
+    },
+    {
+      "name": "BenchmarkSMLUnmarshal/small/ours",
+      "nsMin": 417,
+      "mbps": 453.28
+    },
+    {
+      "name": "BenchmarkTextOps/numbers/Indent/stdlib",
+      "nsMin": 381796,
+      "mbps": 393.21
+    },
+    {
+      "name": "BenchmarkSelectivity/w128/ours",
+      "nsMin": 3587,
+      "mbps": 845.86
+    },
+    {
+      "name": "BenchmarkUnmarshalStruct/ours",
+      "nsMin": 305523,
+      "mbps": 2067
+    },
+    {
+      "name": "BenchmarkColdStartUnmarshal/coldstart/goccy",
+      "nsMin": 3755
+    },
+    {
+      "name": "BenchmarkUnmarshalCitmStruct/stdlib",
+      "nsMin": 7515470,
+      "mbps": 229.82
+    },
+    {
+      "name": "BenchmarkParallelTwitterStruct/goccy",
+      "nsMin": 28435,
+      "mbps": 22209.16
+    },
+    {
+      "name": "BenchmarkMarshalDecoded/gsoc-2018/sorted/goccy",
+      "nsMin": 3425564,
+      "mbps": 971.47
+    },
+    {
+      "name": "BenchmarkMarshalMap/string/n=16/unsorted-sonic",
+      "nsMin": 529.7,
+      "mbps": 1904.91
+    },
+    {
+      "name": "BenchmarkValidUTF8/n=8192/unicode/stdlib",
+      "nsMin": 4121
+    },
+    {
+      "name": "BenchmarkCorpus/twitter/stdlib",
+      "nsMin": 3444020,
+      "mbps": 183.37
+    },
+    {
+      "name": "BenchmarkUnmarshalAny/apache_builds/sonic",
+      "nsMin": 165518,
+      "mbps": 768.95
+    },
+    {
+      "name": "BenchmarkSMLMarshal/large/goccy",
+      "nsMin": 1338,
+      "mbps": 1954.94
+    },
+    {
+      "name": "BenchmarkShapeValid/gsoc-2018/goccy",
+      "nsMin": 269408008,
+      "mbps": 12.35
+    },
+    {
+      "name": "BenchmarkSMLUnmarshal/medium/stdlib",
+      "nsMin": 10001,
+      "mbps": 232.87
+    },
+    {
+      "name": "BenchmarkGetField/n=1000/fastjson",
+      "nsMin": 125015,
+      "mbps": 911.49
+    },
+    {
+      "name": "BenchmarkShapeValid/citm/goccy",
+      "nsMin": 4374612,
+      "mbps": 394.82
+    },
+    {
+      "name": "BenchmarkRepeatedLookups/q=1000/gjson",
+      "nsMin": 169651996
+    },
+    {
+      "name": "BenchmarkSMLMarshal/medium/ours",
+      "nsMin": 157.8,
+      "mbps": 1178.65
+    },
+    {
+      "name": "BenchmarkAccessShape/early/gjson",
+      "nsMin": 52.35
+    },
+    {
+      "name": "BenchmarkTextOps/github_events/Valid/goccy-is-a-decode",
+      "nsMin": 191304,
+      "mbps": 340.46
+    },
+    {
+      "name": "BenchmarkMarshalDecoded/gsoc-2018/unsorted/ours",
+      "nsMin": 1668607,
+      "mbps": 1994.38
+    },
+    {
+      "name": "BenchmarkCorpus/twitter/fastjson",
+      "nsMin": 224924,
+      "mbps": 2807.69
+    },
+    {
+      "name": "BenchmarkValidUTF8/n=16/ascii/stdlib",
+      "nsMin": 5.118
+    },
+    {
+      "name": "BenchmarkMarshalDecoded/numbers/sorted/stdlib",
+      "nsMin": 556570,
+      "mbps": 269.73
+    },
+    {
+      "name": "BenchmarkUnmarshalAny/github_events/stdlib",
+      "nsMin": 342568,
+      "mbps": 190.13
+    },
+    {
+      "name": "BenchmarkTextOps/canada/Valid/ours",
+      "nsMin": 837479,
+      "mbps": 2687.89
+    },
+    {
+      "name": "BenchmarkSmall/config-2KB/goccy-Valid-is-a-decode",
+      "nsMin": 10293,
+      "mbps": 164.49
+    },
+    {
+      "name": "BenchmarkReadme/n=100/fastjson",
+      "nsMin": 12141,
+      "mbps": 916.99
+    },
+    {
+      "name": "BenchmarkMarshalDecoded/twitter/sorted/goccy",
+      "nsMin": 1675475,
+      "mbps": 376.92
+    },
+    {
+      "name": "BenchmarkCorpus/canada/sonic",
+      "nsMin": 6187260,
+      "mbps": 363.82
+    },
+    {
+      "name": "BenchmarkEscapeScan/n=128/kernel",
+      "nsMin": 10.26
+    },
+    {
+      "name": "BenchmarkMarshalDecoded/marine_ik/unsorted/ours",
+      "nsMin": 4934835,
+      "mbps": 604.57
+    },
+    {
+      "name": "BenchmarkUnmarshalCanadaStruct/jsoniter",
+      "nsMin": 11148040,
+      "mbps": 201.92
+    },
+    {
+      "name": "BenchmarkUnmarshalCanadaStruct/ours",
+      "nsMin": 2629428,
+      "mbps": 856.1
+    },
+    {
+      "name": "BenchmarkSelectivity/w512/goccy",
+      "nsMin": 7748,
+      "mbps": 1729.65
+    },
+    {
+      "name": "BenchmarkMarshalMap/struct/n=256/unsorted-sonic",
+      "nsMin": 12028,
+      "mbps": 1549.1
+    },
+    {
+      "name": "BenchmarkSMLUnmarshal/small/goccy",
+      "nsMin": 191.8,
+      "mbps": 985.46
+    },
+    {
+      "name": "BenchmarkUnmarshalAny/citm/goccy",
+      "nsMin": 4162861,
+      "mbps": 414.91
+    },
+    {
+      "name": "BenchmarkDepth/d256/sonic",
+      "nsMin": 20793,
+      "mbps": 74.21
+    },
+    {
+      "name": "BenchmarkSMLMarshal/large/stdlib",
+      "nsMin": 3386,
+      "mbps": 772.58
+    },
+    {
+      "name": "BenchmarkMarshalMap/string/n=64/sonic-std",
+      "nsMin": 4501,
+      "mbps": 896.09
+    },
+    {
+      "name": "BenchmarkShapeValid/numbers/ours",
+      "nsMin": 53554,
+      "mbps": 2803.22
+    },
+    {
+      "name": "BenchmarkDepth/d16/goccy",
+      "nsMin": 2097,
+      "mbps": 49.11
+    },
+    {
+      "name": "BenchmarkMarshalStruct/ours-opts=none",
+      "nsMin": 37012,
+      "mbps": 3168.78
+    },
+    {
+      "name": "BenchmarkDepth/d64/ours",
+      "nsMin": 7818,
+      "mbps": 50.01
+    },
+    {
+      "name": "BenchmarkMarshalMap/struct/n=64/unsorted-sonic",
+      "nsMin": 3059,
+      "mbps": 1490.81
+    },
+    {
+      "name": "BenchmarkShapeValid/apache_builds/sonic",
+      "nsMin": 41408,
+      "mbps": 3073.67
+    },
+    {
+      "name": "BenchmarkUnmarshalFloatSlice/stdlib",
+      "nsMin": 10642414,
+      "mbps": 197.06
+    },
+    {
+      "name": "BenchmarkMarshalDecoded/canada/unsorted/sonic",
+      "nsMin": 3948859,
+      "mbps": 570.05
+    },
+    {
+      "name": "BenchmarkTextOps/update-center/Valid/goccy-is-a-decode",
+      "nsMin": 2447647,
+      "mbps": 217.83
+    },
+    {
+      "name": "BenchmarkValidUTF8/n=1024/ascii/stdlib",
+      "nsMin": 17.86
+    },
+    {
+      "name": "BenchmarkMarshalMap/struct/n=256/unsorted-ours",
+      "nsMin": 19657,
+      "mbps": 947.91
+    },
+    {
+      "name": "BenchmarkWhy/q=1000/ours-index-once",
+      "nsMin": 3107429
+    },
+    {
+      "name": "BenchmarkShapeDecodeMap/canada/stdlib",
+      "nsMin": 14542901,
+      "mbps": 154.79
+    },
+    {
+      "name": "BenchmarkMarshalDecoded/gsoc-2018/sorted/ours",
+      "nsMin": 1652800,
+      "mbps": 2013.45
+    },
+    {
+      "name": "BenchmarkGetField/n=1000/ours",
+      "nsMin": 15479,
+      "mbps": 7361.79
+    },
+    {
+      "name": "BenchmarkUnmarshalAny/github_events/ours",
+      "nsMin": 105460,
+      "mbps": 617.6
+    },
+    {
+      "name": "BenchmarkArrayDepth/d64/goccy",
+      "nsMin": 6607,
+      "mbps": 19.52
+    },
+    {
+      "name": "BenchmarkShapeDecodeMap/github_events/ours",
+      "nsMin": 102435,
+      "mbps": 635.83
+    },
+    {
+      "name": "BenchmarkColdStartUnmarshal/coldstart/stdlib",
+      "nsMin": 3148
+    },
+    {
+      "name": "BenchmarkReadme/n=100/ours-Parse",
+      "nsMin": 8030,
+      "mbps": 1386.45
+    },
+    {
+      "name": "BenchmarkShapeValid/mesh.pretty/ours",
+      "nsMin": 534687,
+      "mbps": 2950.05
+    },
+    {
+      "name": "BenchmarkUnmarshalCanadaStruct/stdlib",
+      "nsMin": 13401677,
+      "mbps": 167.97
+    },
+    {
+      "name": "BenchmarkGetField/n=1000/sonic",
+      "nsMin": 480691,
+      "mbps": 237.05
+    },
+    {
+      "name": "BenchmarkMarshalMap/string/n=4/unsorted-ours",
+      "nsMin": 276.5,
+      "mbps": 914.94
+    },
+    {
+      "name": "BenchmarkUnmarshalAny/twitter/goccy",
+      "nsMin": 1703693,
+      "mbps": 370.67
+    },
+    {
+      "name": "BenchmarkValidUTF8/n=256/ascii/stdlib",
+      "nsMin": 8.278
+    },
+    {
+      "name": "BenchmarkSmall/tiny-64B/goccy-Valid-is-a-decode",
+      "nsMin": 432.1,
+      "mbps": 76.37
+    },
+    {
+      "name": "BenchmarkTextOps/numbers/Compact/ours",
+      "nsMin": 60571,
+      "mbps": 2478.48
+    },
+    {
+      "name": "BenchmarkMarshalDecoded/citm/unsorted/ours",
+      "nsMin": 392401,
+      "mbps": 4401.63
+    },
+    {
+      "name": "BenchmarkSMLUnmarshal/medium/ours",
+      "nsMin": 1856,
+      "mbps": 1254.78
+    },
+    {
+      "name": "BenchmarkArrayDepthValid/d256/stdlib",
+      "nsMin": 1644,
+      "mbps": 312.13
+    },
+    {
+      "name": "BenchmarkSMLMarshal/small/goccy",
+      "nsMin": 96.93,
+      "mbps": 1382.45
+    },
+    {
+      "name": "BenchmarkMarshalMap/int/n=16/stdlib",
+      "nsMin": 1620,
+      "mbps": 207.42
+    },
+    {
+      "name": "BenchmarkTextOps/twitter/Valid/ours",
+      "nsMin": 81286,
+      "mbps": 7769.03
+    },
+    {
+      "name": "BenchmarkTextOps/update-center/Valid/sonic",
+      "nsMin": 152706,
+      "mbps": 3491.53
+    },
+    {
+      "name": "BenchmarkArrayDepth/d64/sonic",
+      "nsMin": 3740,
+      "mbps": 34.49
+    },
+    {
+      "name": "BenchmarkMarshalMapAllocs",
+      "nsMin": 5412
+    },
+    {
+      "name": "BenchmarkMarshalDecoded/citm/sorted/ours",
+      "nsMin": 354681,
+      "mbps": 4869.74
+    },
+    {
+      "name": "BenchmarkReadme/n=100/gjson-Get",
+      "nsMin": 50.43,
+      "mbps": 220749.35
+    },
+    {
+      "name": "BenchmarkDepth/d256/goccy",
+      "nsMin": 35992,
+      "mbps": 42.87
+    },
+    {
+      "name": "BenchmarkShapeValid/mesh/stdlib",
+      "nsMin": 1377111,
+      "mbps": 525.45
+    },
+    {
+      "name": "BenchmarkMarshalStruct/ours-opts=html",
+      "nsMin": 43691,
+      "mbps": 2684.39
+    },
+    {
+      "name": "BenchmarkWhy/ours.Parse_(index_+_grammar_walk)",
+      "nsMin": 787789,
+      "mbps": 1484.05
+    },
+    {
+      "name": "BenchmarkMarshalDecoded/mesh/sorted/goccy",
+      "nsMin": 2898830,
+      "mbps": 249.62
+    },
+    {
+      "name": "BenchmarkMarshalDecoded/marine_ik/sorted/goccy",
+      "nsMin": 11705265,
+      "mbps": 254.88
+    },
+    {
+      "name": "BenchmarkUnmarshalFloatSlice/goccy",
+      "nsMin": 5048602,
+      "mbps": 415.4
+    },
+    {
+      "name": "BenchmarkMarshalStruct/ours",
+      "nsMin": 53063,
+      "mbps": 2210.28
+    },
+    {
+      "name": "BenchmarkValidUTF8/n=256/unicode/stdlib",
+      "nsMin": 136.6
+    },
+    {
+      "name": "BenchmarkUnmarshalFloatSlice/segmentio",
+      "nsMin": 4257416,
+      "mbps": 492.6
+    },
+    {
+      "name": "BenchmarkShapeDecodeMap/mesh.pretty/stdlib",
+      "nsMin": 8422907,
+      "mbps": 187.27
+    },
+    {
+      "name": "BenchmarkEscapeScan/n=64/kernel",
+      "nsMin": 7.214
+    },
+    {
+      "name": "BenchmarkRepeatedLookups/q=100/ours",
+      "nsMin": 3036245
+    },
+    {
+      "name": "BenchmarkSMLMarshal/large/jsoniter",
+      "nsMin": 2585,
+      "mbps": 1012.03
+    },
+    {
+      "name": "BenchmarkGetField/n=10000/ours",
+      "nsMin": 158897,
+      "mbps": 7357.71
+    },
+    {
+      "name": "BenchmarkMarshalDecoded/numbers/unsorted/sonic",
+      "nsMin": 267981,
+      "mbps": 560.2
+    },
+    {
+      "name": "BenchmarkTextOps/mesh/Valid/sonic",
+      "nsMin": 506293,
+      "mbps": 1429.21
+    },
+    {
+      "name": "BenchmarkSMLUnmarshal/large/goccy",
+      "nsMin": 15873,
+      "mbps": 1771.73
+    },
+    {
+      "name": "BenchmarkEscapeScan/n=1024/kernel",
+      "nsMin": 53.2
+    },
+    {
+      "name": "BenchmarkUnmarshalAny/instruments/goccy",
+      "nsMin": 719680,
+      "mbps": 306.17
+    },
+    {
+      "name": "BenchmarkWidgetGet/gjson",
+      "nsMin": 136.4
+    },
+    {
+      "name": "BenchmarkMarshalMap/int/n=64/sonic-std",
+      "nsMin": 3692,
+      "mbps": 377.06
+    },
+    {
+      "name": "BenchmarkTextOps/instruments/Indent/ours",
+      "nsMin": 240370,
+      "mbps": 916.7
+    },
+    {
+      "name": "BenchmarkShapeValid/gsoc-2018/ours",
+      "nsMin": 283669,
+      "mbps": 11731.39
+    },
+    {
+      "name": "BenchmarkWhy/ours.Scan_(vector,_builds_an_index)",
+      "nsMin": 159274,
+      "mbps": 7340.3
+    },
+    {
+      "name": "BenchmarkMarshalDecoded/canada/sorted/goccy",
+      "nsMin": 6761601,
+      "mbps": 332.92
+    },
+    {
+      "name": "BenchmarkSMLUnmarshal/medium/segmentio",
+      "nsMin": 1974,
+      "mbps": 1180.08
+    },
+    {
+      "name": "BenchmarkSmall/tiny-64B/ours-Parse",
+      "nsMin": 144.8,
+      "mbps": 227.85
+    },
+    {
+      "name": "BenchmarkSmall/config-2KB/minio",
+      "nsMin": 2015,
+      "mbps": 840.25
+    },
+    {
+      "name": "BenchmarkUnmarshalAny/citm/sonic",
+      "nsMin": 2193261,
+      "mbps": 787.5
+    },
+    {
+      "name": "BenchmarkMarshalDecoded/canada/unsorted/ours",
+      "nsMin": 1789087,
+      "mbps": 1258.21
+    },
+    {
+      "name": "BenchmarkArrayDepthValid/d4/stdlib",
+      "nsMin": 40.26,
+      "mbps": 223.52
+    },
+    {
+      "name": "BenchmarkSMLUnmarshal/medium/sonic",
+      "nsMin": 2507,
+      "mbps": 929.08
+    },
+    {
+      "name": "BenchmarkMarshalIndentRow/indent/ours",
+      "nsMin": 134052,
+      "mbps": 1049.06
+    },
+    {
+      "name": "BenchmarkRepeatedLookups/q=1/gjson-parsed",
+      "nsMin": 107.9
+    },
+    {
+      "name": "BenchmarkTextOps/numbers/Valid/ours",
+      "nsMin": 53444,
+      "mbps": 2809.02
+    },
+    {
+      "name": "BenchmarkTextOps/gsoc-2018/Valid/ours",
+      "nsMin": 283261,
+      "mbps": 11748.28
+    },
+    {
+      "name": "BenchmarkValidUTF8/n=8192/ascii/stdlib",
+      "nsMin": 115.9
+    },
+    {
+      "name": "BenchmarkValidUTF8/n=64/unicode/stdlib",
+      "nsMin": 31.91
+    },
+    {
+      "name": "BenchmarkShapeValid/github_events/sonic",
+      "nsMin": 15867,
+      "mbps": 4104.99
+    },
+    {
+      "name": "BenchmarkTextOps/update-center/Indent/stdlib",
+      "nsMin": 1686084,
+      "mbps": 316.22
+    },
+    {
+      "name": "BenchmarkArrayDepthValid/d16/ours",
+      "nsMin": 206.6,
+      "mbps": 159.69
+    },
+    {
+      "name": "BenchmarkStreamShapes/tweet-2KB/ours",
+      "nsMin": 11466736,
+      "mbps": 548.67
+    },
+    {
+      "name": "BenchmarkReadme/n=1000/ours-Parse",
+      "nsMin": 77982,
+      "mbps": 1461.23
+    },
+    {
+      "name": "BenchmarkWhy/q=10/gjson-rescans",
+      "nsMin": 2689
+    },
+    {
+      "name": "BenchmarkEasyjson/unmarshal-twitter-ours",
+      "nsMin": 290913,
+      "mbps": 2170.8
+    },
+    {
+      "name": "BenchmarkMarshalMap/string/n=4/sonic-std",
+      "nsMin": 299.7,
+      "mbps": 844.09
+    },
+    {
+      "name": "BenchmarkEasyjson/marshal-twitter-ours",
+      "nsMin": 52521,
+      "mbps": 2233.06
+    },
+    {
+      "name": "BenchmarkUnmarshalAny/instruments/ours",
+      "nsMin": 434405,
+      "mbps": 507.24
+    },
+    {
+      "name": "BenchmarkMarshalMap/string/n=256/goccy",
+      "nsMin": 28406,
+      "mbps": 567.8
+    },
+    {
+      "name": "BenchmarkAccessShape/early/jsonparser",
+      "nsMin": 46.07
+    },
+    {
+      "name": "BenchmarkMarshalMap/struct/n=256/ours",
+      "nsMin": 22219,
+      "mbps": 838.6
+    },
+    {
+      "name": "BenchmarkWhy/q=10/ours-index-once",
+      "nsMin": 160526
+    },
+    {
+      "name": "BenchmarkMarshalDecoded/numbers/sorted/sonic-std",
+      "nsMin": 264789,
+      "mbps": 566.96
+    },
+    {
+      "name": "BenchmarkSmall/small-200B/stdlib-Valid",
+      "nsMin": 223.4,
+      "mbps": 505.82
+    },
+    {
+      "name": "BenchmarkShapeDecodeMap/twitter/stdlib",
+      "nsMin": 3289448,
+      "mbps": 191.98
+    },
+    {
+      "name": "BenchmarkSmall/small-200B/fastjson",
+      "nsMin": 96.13,
+      "mbps": 1175.51
+    },
+    {
+      "name": "BenchmarkShapeDecodeMap/github_events/sonic",
+      "nsMin": 102065,
+      "mbps": 638.14
+    },
+    {
+      "name": "BenchmarkSelectivity/w32/ours",
+      "nsMin": 1028,
+      "mbps": 642.99
+    },
+    {
+      "name": "BenchmarkMarshalStruct/stdlib",
+      "nsMin": 114833,
+      "mbps": 1021.34
+    },
+    {
+      "name": "BenchmarkEscapeScan/n=256/word",
+      "nsMin": 147.3
+    },
+    {
+      "name": "BenchmarkSetPathRow/shallow/ours",
+      "nsMin": 308815,
+      "mbps": 2044.96
+    },
+    {
+      "name": "BenchmarkUnmarshalAny/twitter/sonic",
+      "nsMin": 858511,
+      "mbps": 735.59
+    },
+    {
+      "name": "BenchmarkUnmarshalAny/canada/sonic",
+      "nsMin": 6012650,
+      "mbps": 374.39
+    },
+    {
+      "name": "BenchmarkTextOps/canada/Valid/goccy-is-a-decode",
+      "nsMin": 13620769,
+      "mbps": 165.27
+    },
+    {
+      "name": "BenchmarkMarshalDecoded/github_events/sorted/stdlib",
+      "nsMin": 177862,
+      "mbps": 366.19
+    },
+    {
+      "name": "BenchmarkMarshalIndentRow/indent/stdlib",
+      "nsMin": 494156,
+      "mbps": 284.58
+    },
+    {
+      "name": "BenchmarkTextOps/canada/Indent/stdlib",
+      "nsMin": 7957960,
+      "mbps": 282.87
+    }
+  ],
+  "skipped": [
+    {
+      "name": "BenchmarkScale",
+      "reason": "exceeds -max-discover-sec at 1x"
+    }
+  ]
+}

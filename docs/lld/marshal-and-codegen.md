@@ -88,18 +88,70 @@ via the aliased stdlib error (compat.go:63-64).
 
 ## Registered and generated encoders
 
-`RegisterEncoder[T](fn)` (register.go:49) installs an encoder for `T` used
-"for Marshal and everything built on it — including T appearing as a struct
-field, a slice element or a map value" (register.go:38-41). It must be called
-before the first encode containing `T`; "Registering after a type has been
-encoded once has no effect"; registering twice replaces (register.go:42-48).
+`RegisterEncoder[T](fn)` installs an encoder for `T` used "wherever a value of
+type T is written from its type: on its own, as a struct field, a slice
+element, an array element, a map value, the target of a pointer, and inside an
+interface". Those SEVEN are not every position `T` can appear: a map KEY is
+written by the map encoder out of the key's own text and consults no encoder
+for `T`, and neither does `T` as a field of another registered type, whose own
+`AppendFunc` writes the whole of it (docs/wrong.md entry 90 §7).
+
+It must be called "before ANYTHING is encoded ANYWHERE IN THE PROCESS,
+package-level `var` initialisers included" -- Go runs those before the same
+package's `init` functions -- and it PANICS otherwise.
+
+**The check and the store are under `registryMu`, and so are the compile's flag
+store and registry read.** `freezeRegistryFor` is the one place
+`anyEncoderCompiled` is set and the one place `compileEncoder` reads the
+registry; it holds the read lock across both. `RegisterEncoder` holds the write
+lock across its check and its store. So a registration is either wholly before
+a compile records itself -- and is in the registry that compile reads -- or
+wholly after it, and then panics having stored nothing.
+
+The atomics alone are not enough in either arrangement. Check-then-store leaves
+a window where the compile reads an empty registry, sets the flag, and the
+registration stores into a map nothing reads again: no panic and no registered
+encoder. Store-then-check closes that one and opens its mirror: the store
+lands, a concurrent compile builds the registered encoder into `encoderCache`,
+and the check panics anyway -- and putting the registry back cannot un-cache
+it, so the caller is told the registration did not take while one type has two
+serialisations in one program (docs/wrong.md entry 91 §1). `-race` is silent on
+both, because a `sync.Map` and an `atomic.Bool` are race-free at the memory
+model whatever they are used for.
+
+The lock costs one uncontended `RLock` per (type, addressability) compile --
+once per type, never per value -- and one `Lock` per registration. Nothing on
+the encode path takes it.
+
+The rule used to be "registering after a type has been encoded once has no
+effect", which stopped being true when the registration went into the encoder
+cache: three positions re-read the cache and three had frozen a func value, so
+one type had two serialisations in one program (docs/wrong.md entry 89 §2).
+
+It also panics for the eight types `encodeAny` writes from a type switch --
+`string`, `bool`, `float64`, `int`, `int64`, `json.Number`, `[]any`,
+`map[string]any` -- because that path runs
+ahead of every encoder and cannot consult a registry per element without
+putting the cost on every value of every decoded document.
+
+The registration is stored in `registeredEncoders`, a `sync.Map` SEPARATE from
+the encoder cache, and `compileEncoder` reads it as input through
+`freezeRegistryFor`.
+That is what makes one answer reach every position: `encLeafOf` returns
+`leafNone` for a registered type, `compileSliceEncoder`'s base64 arm steps
+aside for one, and a compiled interface encoder looks the element's type up
+first when `registeredInline` says some registered type is of a kind its scalar
+arm writes inline. `registeredInline` is written under `registryMu` beside the
+registry entry and only by a registration that completes, so true there means
+the entry is in the map. Registering twice, both times before the first encode,
+replaces.
 
 `AppendFunc`'s contract "is exact and unforgiving, because nothing checks it
 at run time: the bytes written must be the bytes Marshal would have written
 for the same value under the same Options, including the escaping and the
 field order" — "whatever writes one owes a differential test against Marshal"
-(register.go:28-36). The primitives are the same code `Marshal` uses, exported
-"so that generated code cannot drift from it" (register.go:64-91):
+(register.go:34-38). The primitives are the same code `Marshal` uses, exported
+"so that generated code cannot drift from it" (register.go:266-294):
 `AppendString(dst, s, opts)`, `AppendInt`, `AppendUint`, `AppendFloat(dst, v,
 bits)` (shortest round-trip form; `bits` is 32 or 64), `AppendBool`.
 
@@ -121,7 +173,7 @@ byte-identity with the reflect path (internal/gentest/gen_test.go).
 Why the seam exists: the compiled field-table loop keeps six to eight values
 live across the per-field call and the register allocator spills them, while
 straight-line code keeps two — measured 43,354 ns against 52,409 on
-twitter-decoded-into-struct (register.go:4-13). The measured size of the walk
+twitter-decoded-into-struct (register.go:6-13). The measured size of the walk
 it replaces is in the README ("Generated encoders") and the wrong.md floor
 entries.
 

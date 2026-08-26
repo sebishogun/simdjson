@@ -21,7 +21,10 @@ package simdjson
 // the repository that owns it.
 
 import (
+	"encoding/json"
 	"reflect"
+	"sync"
+	"sync/atomic"
 	"unsafe"
 )
 
@@ -35,30 +38,230 @@ import (
 // whatever writes one owes a differential test against [Marshal].
 type AppendFunc func(dst []byte, p unsafe.Pointer, opts Options) []byte
 
+// registeredEncoders holds what RegisterEncoder was given, keyed by type
+// alone, SEPARATELY FROM THE COMPILE CACHE.
+//
+// It used to be written straight into encoderCache. That is where two defects
+// came from and both are recorded in docs/wrong.md:
+//
+//   - keyed by the bare reflect.Type while encoderFor looked up
+//     encKey{type, addressable}, so for eight days every generated encoder in
+//     the tree was stored under a key nothing formed (entry 88 §1); and
+//   - once the key was fixed, a late registration overwrote the cache for the
+//     positions that re-read it (top level, map value, interface) and could
+//     not touch the ones that had frozen a func value into a compiled encoder
+//     (struct field, slice element, pointer target). One type, two
+//     serialisations, in one program (entry 89 §2).
+//
+// A separate map fixes the shape rather than the symptom: this is INPUT to
+// compilation, not a cache entry. compileEncoder reads it, so every position
+// that resolves an encoder gets the same answer, and a registration that
+// arrives after the first compile can reach nothing — which is why the one
+// that arrives late panics rather than half-working.
+var registeredEncoders sync.Map // reflect.Type -> encodeFn
+
+// registeredInline is set when a registered type's kind is one that a fast
+// path writes WITHOUT asking for an encoder — the fifteen scalar kinds the
+// compiled interface encoder writes straight off the reflect.Value. It is read
+// once, when an interface encoder is compiled, and decides whether that
+// encoder has to look at the element's type at all. False in a program with no
+// such registration, which is every program that registers structs, and the
+// interface encoder is then exactly the one that shipped.
+//
+// Written under registryMu together with the registry entry itself, and only
+// by a registration that completes: true here means a matching entry is in the
+// map, not that one was on its way in when a panic overtook it.
+var registeredInline atomic.Bool
+
+// anyEncoderCompiled is set by freezeRegistryFor, which is the one place a
+// compile records itself. It is the whole enforcement of "register before
+// anything is encoded": after the first compile a registration cannot reach
+// the encoders already built, so RegisterEncoder panics instead of being
+// silently partial.
+var anyEncoderCompiled atomic.Bool
+
+// registryMu orders a registration against a compile. RegisterEncoder takes it
+// for WRITING; freezeRegistryFor -- the only place the flag above is set and
+// the only place a compile reads the registry -- takes it for READING.
+//
+// The atomics alone close the window in ONE DIRECTION. docs/wrong.md entry 90
+// §3 argued that direction and only that one: with the store ahead of the
+// second load, either the compile sees the registration or the registration
+// panics. BOTH can happen. The store lands, a concurrent compile reads the
+// registry and builds the registered encoder into encoderCache, and the second
+// load then panics -- and putting the registry back cannot un-cache what that
+// compile already built, nor un-freeze the func value a struct or slice
+// encoder closed over. The caller is told the registration did not take and
+// one type has two serialisations in one program, which is the defect entry 89
+// §2 closed, reopened by the error path of entry 90 §3's own fix.
+//
+// Under the lock the panic path never stores anything, so there is nothing to
+// put back: a registration either completes before any compile records itself,
+// or it panics having touched neither the registry nor registeredInline.
+//
+// It costs one uncontended RLock per (type, addressability) COMPILE -- once
+// per type, never per value -- and one Lock per registration. Nothing on the
+// encode path takes it.
+var registryMu sync.RWMutex
+
+// freezeRegistryFor records that an encoder for t is being compiled and reads
+// t's registration under the same lock, so no registration can land between
+// the two. Called once per (type, addressability), from compileEncoder.
+//
+// The three operations under the lock are leaves. compileEncoder recurses into
+// encoderFor for element types, and a recursive RLock deadlocks against a
+// writer already waiting for the Lock, so the lock is released before any of
+// that runs.
+func freezeRegistryFor(t reflect.Type) (encodeFn, bool) {
+	registryMu.RLock()
+	anyEncoderCompiled.Store(true)
+	f, ok := registeredEncoderFor(t)
+	registryMu.RUnlock()
+	return f, ok
+}
+
+// registeredEncoderFor returns the encoder registered for t.
+func registeredEncoderFor(t reflect.Type) (encodeFn, bool) {
+	f, ok := registeredEncoders.Load(t)
+	if !ok {
+		return nil, false
+	}
+	return f.(encodeFn), true
+}
+
+// inlineWrittenKind reports whether a value of this kind is written by a path
+// that never asks for an encoder: encLeafOf's leaf fields and leaf slices, and
+// the scalar arm of the compiled interface encoder. It is the union of the
+// kinds those three write, not a subset of any one of them.
+func inlineWrittenKind(k reflect.Kind) bool {
+	switch k {
+	case reflect.String, reflect.Bool, reflect.Float32, reflect.Float64,
+		reflect.Int, reflect.Int8, reflect.Int16, reflect.Int32, reflect.Int64,
+		reflect.Uint, reflect.Uint8, reflect.Uint16, reflect.Uint32,
+		reflect.Uint64, reflect.Uintptr:
+		return true
+	}
+	return false
+}
+
+// decoderShapeTypes are the exact types encodeAny writes from a type switch,
+// before any encoder is consulted and without reflect. See encode_any.go: that
+// path exists because going through the compiled encoders for a decoded
+// document is an allocation per key and per value, and putting a registry
+// lookup in front of it would put that cost on every element of every decoded
+// document to serve a registration nobody makes.
+//
+// So they cannot be registered at all. The alternative is what the tree did
+// until entry 89: registering int64 was honoured as a map value and ignored at
+// the top level, in one program, with nothing saying so.
+var decoderShapeTypes = map[reflect.Type]bool{
+	reflect.TypeOf(""):                  true,
+	reflect.TypeOf(false):               true,
+	reflect.TypeOf(float64(0)):          true,
+	reflect.TypeOf(int(0)):              true,
+	reflect.TypeOf(int64(0)):            true,
+	reflect.TypeOf(json.Number("")):     true,
+	reflect.TypeOf([]any(nil)):          true,
+	reflect.TypeOf(map[string]any(nil)): true,
+}
+
 // RegisterEncoder installs fn as the encoder for T, for [Marshal] and
-// everything built on it -- including T appearing as a struct field, a slice
-// element or a map value.
+// everything built on it. It is used wherever a value of type T is written
+// from its type: on its own, as a struct field, a slice element, an array
+// element, a map value, the target of a pointer, and inside an interface.
 //
-// It must be called before the first encode of a value containing T, which in
-// practice means from an init function in the package that owns the generated
-// code. Registering after a type has been encoded once has no effect: the
-// compiled encoder for it is already cached, and so is every encoder that has
-// already inlined a reference to it.
+// Those seven are not "every position T can appear", which is what this said
+// until docs/wrong.md entry 90 §7. A map KEY is a position T can appear in and
+// is not one of them: a key is written by the map encoder as a string, out of
+// the key's own text, and no encoder for T is consulted for it. Nor is T's
+// appearance as a field of another registered type -- that type's own
+// AppendFunc writes the whole of it.
 //
-// Registering the same type twice replaces the earlier registration.
+// It must be called before ANYTHING is encoded ANYWHERE IN THE PROCESS,
+// package-level `var` initialisers included: Go runs those before the init
+// functions of the same package, so a `var x = simdjson.Marshal(...)` beside a
+// registering init() has already encoded something by the time init() runs.
+// Encoders are compiled once per type and a registration is read only when one
+// is compiled, so a registration made later could reach some positions and not
+// others. It panics rather than doing that.
+//
+// It also panics for the eight types a JSON decode produces -- string, bool,
+// float64, int, int64, [encoding/json.Number], []any and map[string]any --
+// which are written by a type switch ahead of every encoder and cannot be
+// overridden at all.
+//
+// Registering the same type twice, both times before the first encode,
+// replaces the earlier registration.
 func RegisterEncoder[T any](fn AppendFunc) {
 	if fn == nil {
 		panic("simdjson: RegisterEncoder called with a nil function")
 	}
 	var zero T
 	t := reflect.TypeOf(&zero).Elem()
-	encoderCache.Store(t, encodeFn(func(e *encodeState, p unsafe.Pointer, rv reflect.Value) error {
+	if decoderShapeTypes[t] {
+		panic("simdjson: RegisterEncoder[" + t.String() + "]: the types a JSON " +
+			"decode produces are written by a type switch ahead of every " +
+			"encoder, so this registration would be used at some positions and " +
+			"ignored at others; it is refused instead")
+	}
+	enc := encodeFn(func(e *encodeState, p unsafe.Pointer, rv reflect.Value) error {
 		// The buffer goes out and comes back rather than being appended to
 		// through e, so a registered encoder needs no knowledge of the encoder
 		// state and cannot get it wrong.
 		e.buf = fn(e.buf, p, e.opts)
 		return nil
-	}))
+	})
+	// ONE CHECK, UNDER THE LOCK, AHEAD OF BOTH STORES. Check-then-store on the
+	// bare atomic left a window in which a compile read an empty registry, set
+	// the flag, and this call then stored into a registry nothing would read
+	// again -- no panic and no registered encoder. Store-then-check closed
+	// that one and opened its mirror: the store lands, a compile reads it and
+	// caches the registered encoder, and the check panics anyway, leaving the
+	// caller told the registration did not take and the cache saying otherwise.
+	// -race is silent on both, because a sync.Map and an atomic.Bool are
+	// race-free at the memory model whatever they are used for.
+	//
+	// registryMu removes the window rather than moving it. freezeRegistryFor
+	// sets the flag and reads the registry while holding the read lock, so
+	// this call is either wholly before it -- the registration is in the map
+	// the compile reads -- or wholly after it, and then the flag is already set
+	// and this panics with the registry untouched.
+	//
+	// The flag ahead of the entry within the critical section, for the same
+	// reason the order used to matter outside it: a compile that sees the flag
+	// and not yet the entry pays one wasted lookup, one that sees the entry and
+	// not the flag would write the value inline. Neither is reachable now, and
+	// the order costs nothing to keep.
+	registryMu.Lock()
+	if anyEncoderCompiled.Load() {
+		registryMu.Unlock()
+		panic(lateRegistrationMessage(t))
+	}
+	if inlineWrittenKind(t.Kind()) {
+		registeredInline.Store(true)
+	}
+	registeredEncoders.Store(t, enc)
+	registryMu.Unlock()
+}
+
+// lateRegistrationMessage names the boundary the caller crossed. It says
+// "before anything is encoded" rather than "from an init function" because
+// init() is not early enough on its own: package-level variable initialisers
+// in the SAME package run before it, so
+//
+//	var warm = func() string { b, _ := simdjson.Marshal(v); return string(b) }()
+//	func init()              { simdjson.RegisterEncoder[T](enc) }
+//
+// panics at program start, and the advice to register from an init function is
+// advice to do what the author already did.
+func lateRegistrationMessage(t reflect.Type) string {
+	return "simdjson: RegisterEncoder[" + t.String() + "] called after " +
+		"something was already encoded: encoders are compiled once, and this " +
+		"registration can no longer reach the ones already built. Register " +
+		"before the first encode anywhere in the process — from an init " +
+		"function, and note that package-level `var` initialisers in the same " +
+		"package run BEFORE init(), so a var whose initialiser marshals is " +
+		"already too early"
 }
 
 // AppendString writes s as a quoted JSON string under opts, which is what a

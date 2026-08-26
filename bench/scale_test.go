@@ -6,7 +6,6 @@ import (
 	"runtime"
 	"testing"
 
-	gojson "github.com/goccy/go-json"
 	ours "github.com/sebishogun/simdjson"
 )
 
@@ -39,10 +38,10 @@ func BenchmarkScale(b *testing.B) {
 				}
 			}
 		})
-		b.Run(name+"/goccy-Valid", func(b *testing.B) {
+		b.Run(name+"/goccy-Valid-is-a-decode", func(b *testing.B) {
 			b.SetBytes(int64(len(data)))
 			for b.Loop() {
-				if !gojson.Valid(data) {
+				if !goccyValidIsADecode(data) {
 					b.Fatal("invalid")
 				}
 			}

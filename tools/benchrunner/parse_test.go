@@ -1,6 +1,7 @@
 package main
 
 import (
+	"encoding/json"
 	"regexp"
 	"strings"
 	"testing"
@@ -233,5 +234,67 @@ func TestBenchFilter(t *testing.T) {
 	if len(skipped) != 1 || skipped[0].Name != "BenchmarkScale/64MB/ours-Parse" ||
 		skipped[0].Reason != "filtered by -bench" {
 		t.Errorf("skipped = %+v, want BenchmarkScale/64MB/ours-Parse / filtered by -bench", skipped)
+	}
+}
+
+// THE SEED THAT DECIDED THE ORDER IS IN THE SNAPSHOT, NOT ONLY ON THE TERMINAL.
+//
+// The runner has always printed "order seed N (reproduce with -shuffle-seed
+// N)" and written it nowhere. A snapshot without it cannot be re-measured in
+// the order it was measured in, so an ordering effect and a real change look
+// the same — and a seed quoted in a record from a terminal that has scrolled
+// away is a number nobody can check. `1787413909122484507` was in exactly that
+// state: not in any snapshot, not anywhere in the tree, and a
+// time.Now().UnixNano() so it decodes to a wall clock and to nothing that
+// could confirm it.
+//
+// Both halves: the field survives the JSON under the name `-shuffle-seed`
+// takes, and the value that comes back out reproduces the same order — a
+// recorded seed that replayed a DIFFERENT order would be worse than none.
+func TestTheSeedIsRecordedAndReplaysTheOrder(t *testing.T) {
+	names := []string{
+		"BenchmarkA", "BenchmarkB/one", "BenchmarkB/two", "BenchmarkC",
+		"BenchmarkD", "BenchmarkE", "BenchmarkF", "BenchmarkG",
+	}
+	const seed = 1787413909122484507
+
+	data, err := json.Marshal(run{Machine: "m", Date: "2026-08-22", Seed: seed})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(string(data), `"seed":1787413909122484507`) {
+		t.Fatalf("the snapshot does not carry the seed: %s", data)
+	}
+	var back run
+	if err := json.Unmarshal(data, &back); err != nil {
+		t.Fatal(err)
+	}
+	if back.Seed != seed {
+		t.Fatalf("the seed read back as %d, want %d", back.Seed, seed)
+	}
+
+	measured := append([]string{}, names...)
+	shuffleNames(measured, seed)
+	replayed := append([]string{}, names...)
+	shuffleNames(replayed, back.Seed)
+	if strings.Join(measured, "\n") != strings.Join(replayed, "\n") {
+		t.Fatalf("the recorded seed replayed a different order:\n%v\n%v",
+			measured, replayed)
+	}
+	if strings.Join(measured, "\n") == strings.Join(names, "\n") {
+		t.Fatal("this seed left the list in order, so the check above would " +
+			"pass whatever the seed did; pick another")
+	}
+
+	// A run with no seed writes no field, so the three committed snapshots —
+	// measured before the field existed — do not gain a `"seed":0` that reads
+	// like a seed somebody chose.
+	none, err := json.Marshal(run{Machine: "m"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if strings.Contains(string(none), "seed") {
+		t.Errorf("a run with no seed writes %s; `\"seed\":0` would read like a "+
+			"seed that was chosen", none)
 	}
 }

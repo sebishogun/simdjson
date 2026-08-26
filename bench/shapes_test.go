@@ -29,7 +29,7 @@ func BenchmarkShapeValid(b *testing.B) {
 		}{
 			{"ours", ours.Valid},
 			{"sonic", func(d []byte) bool { return sonic.ConfigStd.Valid(d) }},
-			{"goccy", goccy.Valid},
+			{"goccy", goccyValidIsADecode}, // see goccyvalid_test.go: this is a decode
 			{"stdlib", json.Valid},
 		} {
 			b.Run(name+"/"+l.lib, func(b *testing.B) {

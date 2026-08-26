@@ -192,7 +192,9 @@ func TestParallelIndexRandom(t *testing.T) {
 			valid++
 		}
 	}
-	t.Logf("%d of 120 soups indexed clean", valid)
+	if !t.Failed() {
+		t.Logf("%d of 120 soups indexed clean", valid)
+	}
 }
 
 // TestParallelDeclines: input the boundary snap cannot fix falls back to the

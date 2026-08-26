@@ -35,9 +35,13 @@ func ndjson(n int) []byte {
 	return b.Bytes()
 }
 
+// `decode/` and `encode/` SAY WHICH DIRECTION. Both parents ran
+// `BenchmarkStream(De|En)code/<lib>`, which the chart mapper read as one cell
+// per library in the streaming family, so a decode and an encode 1.6x apart
+// shared a bar and the run order picked it. See tools/benchchart/map.go.
 func BenchmarkStreamDecode(b *testing.B) {
 	data := ndjson(50000)
-	b.Run("ours", func(b *testing.B) {
+	b.Run("decode/ours", func(b *testing.B) {
 		b.SetBytes(int64(len(data)))
 		for i := 0; i < b.N; i++ {
 			d := ours.NewDecoder(bytes.NewReader(data))
@@ -52,7 +56,7 @@ func BenchmarkStreamDecode(b *testing.B) {
 			}
 		}
 	})
-	b.Run("stdlib", func(b *testing.B) {
+	b.Run("decode/stdlib", func(b *testing.B) {
 		b.SetBytes(int64(len(data)))
 		for i := 0; i < b.N; i++ {
 			d := stdjson.NewDecoder(bytes.NewReader(data))
@@ -67,7 +71,7 @@ func BenchmarkStreamDecode(b *testing.B) {
 			}
 		}
 	})
-	b.Run("goccy", func(b *testing.B) {
+	b.Run("decode/goccy", func(b *testing.B) {
 		b.SetBytes(int64(len(data)))
 		for i := 0; i < b.N; i++ {
 			d := goccy.NewDecoder(bytes.NewReader(data))
@@ -82,7 +86,7 @@ func BenchmarkStreamDecode(b *testing.B) {
 			}
 		}
 	})
-	b.Run("sonic", func(b *testing.B) {
+	b.Run("decode/sonic", func(b *testing.B) {
 		b.SetBytes(int64(len(data)))
 		for i := 0; i < b.N; i++ {
 			d := sonic.ConfigStd.NewDecoder(bytes.NewReader(data))
@@ -106,7 +110,7 @@ func BenchmarkStreamEncode(b *testing.B) {
 			Tags: []string{"alpha", "beta", "gamma"}, Score: float64(i) * 1.5}
 	}
 	run := func(name string, mk func(io.Writer) interface{ Encode(any) error }) {
-		b.Run(name, func(b *testing.B) {
+		b.Run("encode/"+name, func(b *testing.B) {
 			for i := 0; i < b.N; i++ {
 				var buf bytes.Buffer
 				e := mk(&buf)

@@ -29,6 +29,8 @@ func TestParallelSteadyStateAllocation(t *testing.T) {
 	}
 	runtime.ReadMemStats(&after)
 	alloc := after.TotalAlloc - before.TotalAlloc
-	t.Logf("one call over %d MB allocated %d MB total, %.2f bytes per input byte",
-		len(data)/(1<<20), alloc/(1<<20), float64(alloc)/float64(len(data)))
+	if !t.Failed() {
+		t.Logf("one call over %d MB allocated %d MB total, %.2f bytes per input byte",
+			len(data)/(1<<20), alloc/(1<<20), float64(alloc)/float64(len(data)))
+	}
 }

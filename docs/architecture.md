@@ -41,7 +41,7 @@ simdjson/            root module (github.com/sebishogun/simdjson), one package
   per-ISA dispatch — generation and updates belong to that dependency
   (README; README Status).
 - `bench/` is a separate module so `go get` of this library pulls none of
-  sonic, goccy, gjson and the rest (Makefile:132-135). It still declares
+  sonic, goccy, gjson and the rest (Makefile:208-210). It still declares
   `go 1.25.0` and is not covered by the root CI lane (README Status) — see
   [verification](verification.md) for the exact gate blocker that follows.
 - `tools/` is a separate module carrying the benchmark tooling and `structgen`

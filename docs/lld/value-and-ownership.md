@@ -173,9 +173,11 @@ workers get "a private index header: shared slices, private wsW/wsX cache"
 - "A Parser is not safe for concurrent use" (simdjson.go:233).
 - An `Encoder` is "a stateful object owned by one goroutine for its whole
   life" (stream.go:1093-1097).
-- `RegisterEncoder` must run before the first encode of a type containing `T`
-  — "Registering after a type has been encoded once has no effect"
-  (register.go:42-46).
+- `RegisterEncoder` must run before ANYTHING is encoded — "It must be called
+  before ANYTHING is encoded, which in practice means from an init function in
+  the package that owns the generated code" — and panics rather than being
+  partially applied if an encoder has already been compiled
+  (register.go:128-132, :153-158).
 
 The safe pattern for servers is one `Parser`/`Decoder`/`Encoder` per goroutine
 (simdjson.go:226-231), which is also the shape the concurrency benchmark

@@ -49,7 +49,9 @@ func TestSyntaxErrorOffsetMatchesStdlib(t *testing.T) {
 	if same == 0 {
 		t.Errorf("no input agreed with stdlib on the offset (%d differed)", differ)
 	}
-	t.Logf("%d offsets agree with encoding/json, %d differ", same, differ)
+	if !t.Failed() {
+		t.Logf("%d offsets agree with encoding/json, %d differ", same, differ)
+	}
 }
 
 // Malformed input must come back as a *SyntaxError, so a caller's type switch

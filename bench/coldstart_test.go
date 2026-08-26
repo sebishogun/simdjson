@@ -39,8 +39,12 @@ func BenchmarkColdStartUnmarshal(b *testing.B) {
 		{"goccy", func(d []byte, v any) error { return goccy.Unmarshal(d, v) }},
 		{"stdlib", func(d []byte, v any) error { return json.Unmarshal(d, v) }},
 	}
+	// `coldstart/` SAYS THIS IS THE FIRST CALL. `BenchmarkColdStartUnmarshal/
+	// stdlib` was the same chart cell as `BenchmarkUnmarshalStruct/stdlib`,
+	// steady-state on twitter — 3,721 ns against 2,587,766 ns, 695x apart,
+	// sharing one bar. See tools/benchchart/map.go.
 	for _, l := range libs {
-		b.Run(l.name, func(b *testing.B) {
+		b.Run("coldstart/"+l.name, func(b *testing.B) {
 			i := 0
 			for b.Loop() {
 				v := reflect.New(coldType(i)).Interface()

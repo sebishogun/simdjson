@@ -50,6 +50,8 @@ func TestJSONTestSuiteAgreesWithStdlib(t *testing.T) {
 			t.Logf("note: stdlib accepts n_ case %s", name)
 		}
 	}
-	t.Logf("%d files, %d Valid disagreements, %d decode disagreements",
-		checked, disagreeValid, disagreeDecode)
+	if !t.Failed() {
+		t.Logf("%d files, %d Valid disagreements, %d decode disagreements",
+			checked, disagreeValid, disagreeDecode)
+	}
 }

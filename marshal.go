@@ -297,6 +297,22 @@ var (
 )
 
 func compileEncoder(t reflect.Type, addr bool) encodeFn {
+	// Every compile is recorded, because this is the only place a registration
+	// is read: once an encoder exists, a registration made later cannot reach
+	// it, and RegisterEncoder panics rather than reaching some positions and
+	// not others. One store per type, never per value.
+	//
+	// The record and the read are ONE operation under registryMu, so a
+	// registration cannot land between them and be both stored and refused --
+	// see the comment on registryMu.
+	//
+	// A registration outranks everything below it, MarshalJSON included: it is
+	// an explicit statement about how T is written. It is also the encoder for
+	// T at both addressability keys, because an AppendFunc over an
+	// unsafe.Pointer knows nothing about addressability.
+	if f, ok := freezeRegistryFor(t); ok {
+		return f
+	}
 	// A marshaler on the value receiver is reachable from any position. One on
 	// the pointer receiver needs an address, and Go does not give a copy one:
 	// a map value, an array element reached through a value, or a value inside
@@ -345,65 +361,179 @@ func compileEncoder(t reflect.Type, addr bool) encodeFn {
 	case reflect.Map:
 		return compileMapEncoder(t)
 	case reflect.Interface:
-		return func(e *encodeState, p unsafe.Pointer, rv reflect.Value) error {
-			// Rebuilt from the pointer when the caller had no Value to give.
-			// The compiled struct path passes only a pointer, so without this
-			// every interface-typed field encoded as null.
-			if !rv.IsValid() {
-				rv = reflect.NewAt(t, p).Elem()
-			}
-			if rv.IsNil() {
-				e.buf = append(e.buf, "null"...)
-				return nil
-			}
-			el := rv.Elem()
-			// The scalars are written straight from the reflect.Value.
-			//
-			// The compiled encoders work from a pointer, and a value pulled out
-			// of an interface has no address, so reaching one means ptrOf --
-			// which is a reflect.New and an allocation per value. On a decoded
-			// document that is an allocation for every string, number and bool
-			// in it, and malloc was 17% of marshalling one.
-			//
-			// reflect.Value can read a scalar without an address. Only the
-			// composites, which need a pointer to walk, still pay.
-			switch el.Kind() {
-			case reflect.String:
-				if el.Type() == numberRType {
-					return e.writeNumberLiteral(el.String())
-				}
-				e.buf = appendQuotedOpts(e.buf, el.String(), e.opts)
-				return nil
-			case reflect.Bool:
-				if el.Bool() {
-					e.buf = append(e.buf, "true"...)
-				} else {
-					e.buf = append(e.buf, "false"...)
-				}
-				return nil
-			case reflect.Float64, reflect.Float32:
-				f := el.Float()
-				if math.IsInf(f, 0) || math.IsNaN(f) {
-					return &json.UnsupportedValueError{Str: strconv.FormatFloat(f, 'g', -1, 64)}
-				}
-				bits := 64
-				if el.Kind() == reflect.Float32 {
-					bits = 32
-				}
-				e.buf = appendFloat(e.buf, f, bits)
-				return nil
-			case reflect.Int, reflect.Int8, reflect.Int16, reflect.Int32, reflect.Int64:
-				e.buf = appendInt(e.buf, el.Int())
-				return nil
-			case reflect.Uint, reflect.Uint8, reflect.Uint16, reflect.Uint32, reflect.Uint64, reflect.Uintptr:
-				e.buf = appendUint(e.buf, el.Uint())
-				return nil
-			}
-			return e.encoderForCached(el.Type())(e, ptrOf(el), el)
+		plain := compileInterfaceEncoder(t)
+		// The scalar arm below writes a value of a registered type without
+		// ever asking for its encoder. Whether any registered type has such a
+		// kind is settled before the first compile -- RegisterEncoder panics
+		// after it -- so the question is asked once, here, and a program with
+		// no such registration compiles exactly the encoder that shipped.
+		if registeredInline.Load() {
+			return withRegisteredInterfaceElems(t, plain)
 		}
+		return plain
 	}
 	return func(e *encodeState, p unsafe.Pointer, rv reflect.Value) error {
 		return &json.UnsupportedTypeError{Type: t}
+	}
+}
+
+// withRegisteredInterfaceElems is compileInterfaceEncoder's encoder with the
+// element's type tested first, for the build where some registered type is of
+// a kind the scalar arm writes inline. It is paid only by programs that made
+// such a registration, and only for values reached through an interface.
+//
+// The test is a KIND MASK and then a linear scan of a FROZEN LIST, both
+// captured in the closure at compile time, and neither is the sync.Map load
+// this used to do. Measured on 2,000 rows x 3 interface fields, one
+// registration, minimum of nine interleaved runs -- the numbers are in
+// docs/wrong.md entry 90 §5. The registry cannot change under the closure:
+// compileEncoder sets anyEncoderCompiled before it gets here and
+// RegisterEncoder panics after that flag is set, so the list this reads is
+// final.
+func withRegisteredInterfaceElems(t reflect.Type, plain encodeFn) encodeFn {
+	mask, regs := frozenInlineRegistrations()
+	if len(regs) == 0 {
+		// Unreachable since registryMu: registeredInline is written under the
+		// lock beside the registry entry and only by a registration that
+		// completes, so true here means the entry is in the map. It used to be
+		// reachable, by a registration that stored and then panicked. Kept
+		// because a closure over an empty list is correct but slower, and this
+		// is the compile, not the encode.
+		return plain
+	}
+	return func(e *encodeState, p unsafe.Pointer, rv reflect.Value) error {
+		if !rv.IsValid() {
+			rv = reflect.NewAt(t, p).Elem()
+		}
+		if !rv.IsNil() {
+			el := rv.Elem()
+			// The mask answers for every element whose kind nobody registered
+			// -- every string, float and bool in a decoded document when the
+			// registration was for a named int64 -- without one type compare.
+			if mask&(uint32(1)<<uint(el.Kind())) != 0 {
+				et := el.Type()
+				for i := range regs {
+					if regs[i].typ == et {
+						// Through encoderForCached, not the registered
+						// function directly: whichever encoder for this type
+						// is in the cache is the one every other position
+						// uses, and this position must not be the one that
+						// disagrees.
+						return e.encoderForCached(et)(e, ptrOf(el), el)
+					}
+				}
+			}
+		}
+		return plain(e, p, rv)
+	}
+}
+
+// inlineReg is one registered type whose kind a fast path writes inline. The
+// encoder is not held here -- the dispatch goes through encoderForCached, so
+// this list only has to answer "is this type registered".
+type inlineReg struct{ typ reflect.Type }
+
+// frozenInlineRegistrations reads registeredEncoders once and returns a plain
+// slice plus a bitmask of the kinds in it. Called at compile time only.
+func frozenInlineRegistrations() (uint32, []inlineReg) {
+	var mask uint32
+	var out []inlineReg
+	registeredEncoders.Range(func(k, _ any) bool {
+		rt := k.(reflect.Type)
+		if inlineWrittenKind(rt.Kind()) {
+			mask |= uint32(1) << uint(rt.Kind())
+			out = append(out, inlineReg{rt})
+		}
+		return true
+	})
+	return mask, out
+}
+
+// compileInterfaceEncoder writes a value out of an interface.
+func compileInterfaceEncoder(t reflect.Type) encodeFn {
+	return func(e *encodeState, p unsafe.Pointer, rv reflect.Value) error {
+		// Rebuilt from the pointer when the caller had no Value to give.
+		// The compiled struct path passes only a pointer, so without this
+		// every interface-typed field encoded as null.
+		if !rv.IsValid() {
+			rv = reflect.NewAt(t, p).Elem()
+		}
+		if rv.IsNil() {
+			e.buf = append(e.buf, "null"...)
+			return nil
+		}
+		el := rv.Elem()
+		// A type that decides its own representation decides it here too. The
+		// scalar arm below writes fifteen kinds straight off the reflect.Value
+		// without ever asking for an encoder, and that meant a MarshalJSON or
+		// a MarshalText on a named string, int or bool was honoured at every
+		// position EXCEPT inside an interface -- so a []any field printed
+		// ["x"] where encoding/json printed ["MJ"] (docs/wrong.md entry 90 §1).
+		//
+		// NumMethod first: a type with no methods cannot implement a
+		// one-method interface, and that is every type a decoded document is
+		// made of -- string, float64, bool, json.Number, []any and
+		// map[string]any all answer 0 -- so the method-table walk Implements
+		// does is not done on the path that matters.
+		//
+		// The dispatch goes through encoderForCached, which keys on addr=false,
+		// and that is what an interface element is: a pointer-receiver-only
+		// marshaler is NOT called for it, matching encoding/json, because Go
+		// gives a value pulled out of an interface no address.
+		// et once. It was scoped inside the `if` below, and the two later
+		// users -- the numberRType compare in the String arm and the fallback
+		// lookup at the bottom -- each called el.Type() again, so a string-kind
+		// interface value paid for two calls and a json.Number for three.
+		// reflect.Value.Type is a call the compiler cannot common up.
+		et := el.Type()
+		// A type that decides its own representation decides it here too.
+		if et.NumMethod() != 0 &&
+			(et.Implements(marshalerType) || et.Implements(textMarshalerType)) {
+			return e.encoderForCached(et)(e, ptrOf(el), el)
+		}
+		// The scalars are written straight from the reflect.Value.
+		//
+		// The compiled encoders work from a pointer, and a value pulled out
+		// of an interface has no address, so reaching one means ptrOf --
+		// which is a reflect.New and an allocation per value. On a decoded
+		// document that is an allocation for every string, number and bool
+		// in it, and malloc was 17% of marshalling one.
+		//
+		// reflect.Value can read a scalar without an address. Only the
+		// composites, which need a pointer to walk, still pay.
+		switch el.Kind() {
+		case reflect.String:
+			if et == numberRType {
+				return e.writeNumberLiteral(el.String())
+			}
+			e.buf = appendQuotedOpts(e.buf, el.String(), e.opts)
+			return nil
+		case reflect.Bool:
+			if el.Bool() {
+				e.buf = append(e.buf, "true"...)
+			} else {
+				e.buf = append(e.buf, "false"...)
+			}
+			return nil
+		case reflect.Float64, reflect.Float32:
+			f := el.Float()
+			if math.IsInf(f, 0) || math.IsNaN(f) {
+				return &json.UnsupportedValueError{Str: strconv.FormatFloat(f, 'g', -1, 64)}
+			}
+			bits := 64
+			if el.Kind() == reflect.Float32 {
+				bits = 32
+			}
+			e.buf = appendFloat(e.buf, f, bits)
+			return nil
+		case reflect.Int, reflect.Int8, reflect.Int16, reflect.Int32, reflect.Int64:
+			e.buf = appendInt(e.buf, el.Int())
+			return nil
+		case reflect.Uint, reflect.Uint8, reflect.Uint16, reflect.Uint32, reflect.Uint64, reflect.Uintptr:
+			e.buf = appendUint(e.buf, el.Uint())
+			return nil
+		}
+		return e.encoderForCached(et)(e, ptrOf(el), el)
 	}
 }
 
@@ -417,6 +547,29 @@ func ptrOf(rv reflect.Value) unsafe.Pointer {
 	c := reflect.New(rv.Type()).Elem()
 	c.Set(rv)
 	return unsafe.Pointer(c.UnsafeAddr())
+}
+
+// marshalerError is encoding/json's own error for a failed MarshalJSON or
+// MarshalText, with the METHOD NAME it prints set correctly.
+//
+// json.MarshalerError takes the name out of an unexported field and a zero one
+// reads "MarshalJSON" whichever method failed, so every composite literal built
+// outside encoding/json says MarshalJSON. This package built five of them, and
+// two are on the MarshalText path: a failing MarshalText was reported as
+// "json: error calling MarshalJSON for type T", at every position and with or
+// without `,string` (docs/wrong.md entry 91 §5).
+//
+// The field is set through reflect rather than by returning a different error
+// type, because the TYPE is part of the v1 surface: compat.go aliases
+// MarshalerError and callers type-assert and unwrap it. If a future Go renames
+// or drops the field, the guards leave the error exactly as it reads today.
+func marshalerError(t reflect.Type, err error, srcFunc string) error {
+	me := &json.MarshalerError{Type: t, Err: err}
+	f := reflect.ValueOf(me).Elem().FieldByName("sourceFunc")
+	if f.IsValid() && f.Kind() == reflect.String && f.CanAddr() {
+		reflect.NewAt(f.Type(), unsafe.Pointer(f.UnsafeAddr())).Elem().SetString(srcFunc)
+	}
+	return me
 }
 
 // encodeViaStdlib defers to encoding/json for the types that decide their own
@@ -445,13 +598,13 @@ func encodeViaStdlib(t reflect.Type, addr bool) encodeFn {
 			if asJSON {
 				b, err := rv.Interface().(json.Marshaler).MarshalJSON()
 				if err != nil {
-					return &json.MarshalerError{Type: t, Err: err}
+					return marshalerError(t, err, "MarshalJSON")
 				}
 				return e.writeRawCompact(b, t)
 			}
 			b, err := rv.Interface().(encoding.TextMarshaler).MarshalText()
 			if err != nil {
-				return &json.MarshalerError{Type: t, Err: err}
+				return marshalerError(t, err, "MarshalText")
 			}
 			e.writeString(string(b))
 			return nil
@@ -487,7 +640,7 @@ func encodeViaStdlib(t reflect.Type, addr bool) encodeFn {
 				}
 				b, err := m.MarshalJSON()
 				if err != nil {
-					return &json.MarshalerError{Type: t, Err: err}
+					return marshalerError(t, err, "MarshalJSON")
 				}
 				return e.writeRawCompact(b, t)
 			}
@@ -499,7 +652,7 @@ func encodeViaStdlib(t reflect.Type, addr bool) encodeFn {
 			}
 			b, err := tm.MarshalText()
 			if err != nil {
-				return &json.MarshalerError{Type: t, Err: err}
+				return marshalerError(t, err, "MarshalText")
 			}
 			e.writeString(string(b))
 			return nil
@@ -528,7 +681,9 @@ func (e *encodeState) writeRawCompact(b []byte, t reflect.Type) error {
 		cb = bytes.Buffer{}
 	}
 	if err := json.Compact(&cb, b); err != nil {
-		return &json.MarshalerError{Type: t, Err: err}
+		// MarshalJSON, not Compact: stdlib reports a compact failure against
+		// the method that produced the bytes.
+		return marshalerError(t, err, "MarshalJSON")
 	}
 	e.buf = append(e.buf, cb.Bytes()...)
 	return nil
@@ -757,6 +912,12 @@ func (e *encodeState) enterCycle(p any, t reflect.Type) error {
 
 func compileSliceEncoder(t reflect.Type) encodeFn {
 	elem := t.Elem()
+	// The registry check is here and not only in encLeafOf: base64 is a THIRD
+	// route around encoderFor, and a registered `type b byte` in a []b was
+	// written as base64 with nothing to say so.
+	if _, ok := registeredEncoderFor(elem); ok {
+		return compileGeneralSliceEncoder(t)
+	}
 	if elem.Kind() == reflect.Uint8 && !elem.Implements(marshalerType) &&
 		!reflect.PointerTo(elem).Implements(marshalerType) &&
 		!elem.Implements(textMarshalerType) &&
@@ -786,6 +947,15 @@ func compileSliceEncoder(t reflect.Type) encodeFn {
 	if leaf := encLeafOf(elem); leaf != leafNone {
 		return compileLeafSliceEncoder(leaf, elem.Size())
 	}
+	return compileGeneralSliceEncoder(t)
+}
+
+// compileGeneralSliceEncoder writes a slice one element at a time through the
+// element's own encoder. It is the arm every slice that is neither []byte nor
+// a slice of a leaf kind takes, and it is also the arm a slice whose element
+// type has a REGISTERED encoder takes, whatever that element's kind is.
+func compileGeneralSliceEncoder(t reflect.Type) encodeFn {
+	elem := t.Elem()
 	inner := encoderFor(elem, true) // slice elements are addressable
 	esize := elem.Size()
 	return func(e *encodeState, p unsafe.Pointer, rv reflect.Value) error {
@@ -924,9 +1094,31 @@ func compileMapEncoder(t reflect.Type) encodeFn {
 	kt, et := t.Key(), t.Elem()
 	// The slice type, once for the map type rather than once per encode.
 	valsTyp := reflect.SliceOf(et)
-	keyText := kt.Implements(textMarshalerType)
-	keyIsString := !keyText && kt.Kind() == reflect.String
+	// THE STRING KIND WINS OVER MarshalText, WHICH IS BACKWARDS FROM EVERY
+	// OTHER POSITION. encoding/json's resolveKeyName tests k.Kind() ==
+	// reflect.String FIRST and only then asks for a TextMarshaler, so a named
+	// string type with a MarshalText method is written as its own text when it
+	// is a map KEY and through the method everywhere else. This tested the
+	// method first and wrote {"TMV":1} where encoding/json writes {"s":1}
+	// (docs/wrong.md entry 90 §8).
+	keyIsString := kt.Kind() == reflect.String
 	elemIsIface := et.Kind() == reflect.Interface
+	// A KEY KIND NOTHING CAN WRITE IS REFUSED HERE, NOT AT THE FIRST ENTRY.
+	// encoding/json's newMapEncoder returns unsupportedTypeEncoder for the
+	// whole map type, so the error names the MAP -- "json: unsupported type:
+	// map[T]int" -- and an EMPTY map of that type is refused too. This asked
+	// mapKeyString per entry instead and returned UnsupportedTypeError against
+	// the KEY type, so the same refusal named a different type, and a map with
+	// no entries wrote {} where encoding/json refuses. Thirty-four cells of the
+	// differential matrix say so, and none of them could say it until the
+	// harness compared the two refusals rather than counting them as agreement
+	// (docs/wrong.md entry 91 §4).
+	if !keyIsString && !kt.Implements(textMarshalerType) &&
+		!isIntKind(kt.Kind()) && !isUintKind(kt.Kind()) {
+		return func(e *encodeState, p unsafe.Pointer, rv reflect.Value) error {
+			return &json.UnsupportedTypeError{Type: t}
+		}
+	}
 
 	return func(e *encodeState, p unsafe.Pointer, rv reflect.Value) error {
 		if !rv.IsValid() {
@@ -997,7 +1189,13 @@ func compileMapEncoder(t reflect.Type) encodeFn {
 				var err error
 				if s, err = mapKeyString(keyV); err != nil {
 					e.kvbuf = e.kvbuf[:mark]
-					return err
+					// stdlib's mapEncoder wraps a key's MarshalText failure
+					// with the MAP's type, quoted, and does not return the
+					// method's error bare. This returned it bare, so the same
+					// failure read differently depending on whether the value
+					// was a map key (docs/wrong.md entry 91 §5).
+					return fmt.Errorf("json: encoding error for type %q: %q",
+						t.String(), err.Error())
 				}
 			}
 			// The value, not the key. Keeping the key meant fetching the value
@@ -1094,6 +1292,10 @@ func compileMapEncoder(t reflect.Type) encodeFn {
 }
 
 func mapKeyString(k reflect.Value) (string, error) {
+	// The string kind ahead of the method, which is resolveKeyName's order.
+	if k.Kind() == reflect.String {
+		return k.String(), nil
+	}
 	if tm, ok := k.Interface().(encoding.TextMarshaler); ok {
 		// A nil pointer key marshals as the empty name without the call --
 		// stdlib's resolveKeyName rule; the method may have a value receiver
@@ -1105,8 +1307,6 @@ func mapKeyString(k reflect.Value) (string, error) {
 		return string(b), err
 	}
 	switch {
-	case k.Kind() == reflect.String:
-		return k.String(), nil
 	case isIntKind(k.Kind()):
 		return strconv.FormatInt(k.Int(), 10), nil
 	case isUintKind(k.Kind()):
@@ -1136,6 +1336,13 @@ const (
 // is never a leaf however it is shaped, which is why this asks encoderFor's
 // question first.
 func encLeafOf(t reflect.Type) encLeaf {
+	// A registered encoder is the encoder for T, and a leaf field is written
+	// by the loop itself -- f.fn, the only thing a registration can reach, is
+	// never called for one. So a registered type is not a leaf however it is
+	// shaped, for the same reason a MarshalJSON method makes one not a leaf.
+	if _, ok := registeredEncoderFor(t); ok {
+		return leafNone
+	}
 	if t.Implements(marshalerType) || reflect.PointerTo(t).Implements(marshalerType) ||
 		t.Implements(textMarshalerType) || reflect.PointerTo(t).Implements(textMarshalerType) {
 		return leafNone
@@ -1384,7 +1591,7 @@ func compileStructEncoder(t reflect.Type, addr bool) encodeFn {
 				omitZero:  containsOpt(opts, "omitzero"),
 				leaf:      encLeafOf(sf.Type),
 				isZero:    isZeroMethod(sf.Type),
-				quoted:    containsOpt(opts, "string") && quotable(sf.Type),
+				quoted:    containsOpt(opts, "string") && encQuoted(sf.Type, addr || viaPtr),
 				ptrPath:   viaPtr,
 			})
 		}
@@ -1660,12 +1867,58 @@ func compileStructEncoder(t reflect.Type, addr bool) encodeFn {
 	}
 }
 
+// encQuoted decides `,string` on the ENCODE side, which is not what quotable
+// decides. quotable is the decoder's rule and asks about Unmarshaler; three
+// things separate the two, and all three were wrong on the page
+// (docs/wrong.md entry 90 §8):
+//
+//   - A TYPE THAT DECIDES ITS OWN REPRESENTATION IGNORES `,string`.
+//     encoding/json routes such a field to marshalerEncoder or
+//     textMarshalerEncoder and NEITHER reads opts.quoted, so a MarshalJSON
+//     returning {"o":1} is written as an object. This wrapped it in a string.
+//   - ONE POINTER IS FOLLOWED, AND ONLY AN UNNAMED ONE. typeFields does
+//     `if ft.Name() == "" && ft.Kind() == reflect.Pointer { ft = ft.Elem() }`
+//     -- once, not in a loop -- so `**int` and a named `type P *int` are not
+//     quoted at all. quotable strips every level and would quote both.
+//   - THE MARSHALER TEST FOLLOWS THE ADDRESSABILITY OF THE FIELD, the same
+//     way compileEncoder's does: a method on the pointer receiver is only
+//     reachable where Go can take the address.
+func encQuoted(t reflect.Type, addr bool) bool {
+	if t.Implements(marshalerType) || t.Implements(textMarshalerType) ||
+		(addr && (reflect.PointerTo(t).Implements(marshalerType) ||
+			reflect.PointerTo(t).Implements(textMarshalerType))) {
+		return false
+	}
+	if t.Name() == "" && t.Kind() == reflect.Pointer {
+		t = t.Elem()
+	}
+	switch t.Kind() {
+	case reflect.Bool, reflect.String,
+		reflect.Int, reflect.Int8, reflect.Int16, reflect.Int32, reflect.Int64,
+		reflect.Uint, reflect.Uint8, reflect.Uint16, reflect.Uint32,
+		reflect.Uint64, reflect.Uintptr,
+		reflect.Float32, reflect.Float64:
+		return true
+	}
+	return false
+}
+
 // writeQuotedValue implements the `,string` tag option: the value's ordinary
 // encoding, wrapped in a JSON string.
 func (e *encodeState) writeQuotedValue(f *encField, p unsafe.Pointer, rv reflect.Value) error {
 	mark := len(e.buf)
 	if err := f.fn(e, p, rv); err != nil {
 		return err
+	}
+	// A NIL POINTER IS NOT QUOTED. encoding/json reaches the quoting encoder
+	// THROUGH the pointer encoder, which writes null and returns before the
+	// encoder that reads opts.quoted ever runs -- so `*int(nil)` with `,string`
+	// is `null`, not `"null"`, and this wrapper sits outside that structure.
+	// Nothing else writes a bare null under a quoted field: a quoted string
+	// holding the text "null" comes back through here as `"null"` WITH its
+	// quotes, six bytes, and is quoted again.
+	if len(e.buf)-mark == len("null") && string(e.buf[mark:]) == "null" {
+		return nil
 	}
 	inner := append([]byte(nil), e.buf[mark:]...)
 	e.buf = e.buf[:mark]

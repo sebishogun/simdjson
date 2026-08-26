@@ -243,3 +243,55 @@ func TestOptions(t *testing.T) {
 		t.Errorf("on clean input Std=%s and Fast=%s should agree", a, b)
 	}
 }
+
+// THE PAYLOAD THE INTERFACE MARSHALER GATE IS PAID ON, in the tree rather than
+// in a copy of it.
+//
+// compileInterfaceEncoder tests every value pulled out of an interface for a
+// MarshalJSON or a MarshalText before writing it, because without that test a
+// type that decides its own representation was honoured at every position
+// except inside an interface (docs/wrong.md entry 90 §1). The gate is
+// NumMethod() != 0 first, so a type with no methods -- which is every type a
+// decoded document is made of -- never reaches Implements.
+//
+// 2,000 rows x 3 `any` fields is 100% interface values: the worst case for
+// that gate and not a typical document. Entry 90's cost table was measured on
+// a hand-written copy of this loop, which is how a benchmark and the code it
+// is about drift apart; this one is the tree's.
+type mIfaceRow struct {
+	A any `json:"a"`
+	B any `json:"b"`
+	C any `json:"c"`
+}
+
+func mIfaceRows(mixed bool) []mIfaceRow {
+	rows := make([]mIfaceRow, 2000)
+	for i := range rows {
+		if mixed {
+			rows[i] = mIfaceRow{A: "alpha", B: float64(i) + 0.5, C: i%2 == 0}
+			continue
+		}
+		rows[i] = mIfaceRow{A: "alpha", B: "bravo", C: "charlie"}
+	}
+	return rows
+}
+
+func BenchmarkMarshalInterfaceValues(b *testing.B) {
+	for _, c := range []struct {
+		name  string
+		mixed bool
+	}{
+		{"strings", false},
+		{"mixed", true},
+	} {
+		rows := mIfaceRows(c.mixed)
+		b.Run(c.name, func(b *testing.B) {
+			b.ReportAllocs()
+			for i := 0; i < b.N; i++ {
+				if _, err := simdjson.Marshal(rows); err != nil {
+					b.Fatal(err)
+				}
+			}
+		})
+	}
+}

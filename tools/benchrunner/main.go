@@ -62,12 +62,29 @@ import (
 )
 
 type run struct {
-	Machine   string         `json:"machine"`
-	GoVersion string         `json:"goVersion"`
-	Tier      string         `json:"tier"`
-	Date      string         `json:"date"`
-	Benches   []bench        `json:"benches"`
-	Skipped   []skippedEntry `json:"skipped"`
+	Machine   string `json:"machine"`
+	GoVersion string `json:"goVersion"`
+	Tier      string `json:"tier"`
+	Date      string `json:"date"`
+
+	// Seed IS THE ORDER THE MEASUREMENT WAS TAKEN IN, and it was printed to
+	// the terminal and written down nowhere.
+	//
+	// The runner has always logged "order seed N (reproduce with
+	// -shuffle-seed N)". A terminal line is not an artifact: the seed of the
+	// 2026-08-22 snapshot survived only in a record that quoted it, with
+	// nothing in the tree to check it against — the number is a
+	// time.Now().UnixNano(), so it decodes to the wall clock the run started
+	// at and nothing else. Every committed snapshot before this field was
+	// added is in that state and cannot be reproduced in its own order.
+	//
+	// It goes in the JSON now. `-shuffle-seed <Seed>` replays a snapshot's
+	// exact order, which is the only way to tell an ordering effect from a
+	// real change.
+	Seed uint64 `json:"seed,omitempty"`
+
+	Benches []bench        `json:"benches"`
+	Skipped []skippedEntry `json:"skipped"`
 }
 
 // bench is one benchmark's result. Mbps is the MB/s of the same line whose
@@ -264,6 +281,7 @@ func main() {
 		GoVersion: goVersion(),
 		Tier:      simd.Tier(),
 		Date:      time.Now().Format("2006-01-02"),
+		Seed:      seed,
 		Benches:   benches,
 		Skipped:   skipped,
 	}
