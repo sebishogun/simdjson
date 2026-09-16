@@ -63,6 +63,21 @@ func cppPeerString(s string) uint64 {
 	return sum + tail
 }
 
+// cppPeerBytes is cppPeerString for a borrowed key name. The accumulation is
+// byte for byte the same; only the source type differs.
+func cppPeerBytes(b []byte) uint64 {
+	sum := uint64(len(b))
+	for len(b) >= 8 {
+		sum += binary.LittleEndian.Uint64(b[:8])
+		b = b[8:]
+	}
+	var tail uint64
+	for i := range len(b) {
+		tail |= uint64(b[i]) << (8 * i)
+	}
+	return sum + tail
+}
+
 func cppPeerNumber(f float64) uint64 {
 	if f == 0 {
 		f = 0 // C++ DOM represents the integer spelling -0 as int64 zero.
@@ -87,14 +102,19 @@ func cppPeerConsume(v ours.Value) uint64 {
 	case ours.Array:
 		v.ForEach(func(child ours.Value) bool { sum += cppPeerConsume(child); return true })
 	case ours.Object:
-		v.ForEachKey(func(key string, child ours.Value) bool {
-			sum += cppPeerTag + 7 + cppPeerString(key) + cppPeerConsume(child)
+		// Both peers read borrowed key views: C++ walks string_views from its
+		// tape, Go borrows the document's bytes. ForEachKey would copy each
+		// key, which is one allocation per member and not what this row is
+		// measuring.
+		v.ForEachKeyBytes(func(key []byte, child ours.Value) bool {
+			sum += cppPeerTag + 7 + cppPeerBytes(key) + cppPeerConsume(child)
 			return true
 		})
 	case ours.String:
-		// Both peers consume borrowed string views. Go still unescapes when
-		// needed; C++ paid that cost during DOM parsing.
-		sum += cppPeerString(v.StringNoCopy())
+		// Both peers consume borrowed string views. A string that needs
+		// unescaping is decoded into document scratch for the callback rather
+		// than copied; C++ paid that cost during DOM parsing.
+		sum += cppPeerBytes(v.StringBytes())
 	case ours.Number:
 		sum += cppPeerNumber(v.Float())
 	case ours.Bool:

@@ -182,6 +182,18 @@ type Doc struct {
 	// is copied into strbuf. Reused, because only one string is in flight.
 	scratch []byte
 
+	// keyScratch holds the decoded bytes of a key name that ForEachKeyBytes
+	// could not borrow, one that carries escapes or invalid UTF-8. It is reset
+	// for each such name and never escapes the callback, so unlike strbuf it
+	// is reused rather than appended to: the bytes are valid only until the
+	// next name is yielded.
+	keyScratch []byte
+
+	// strScratch does for StringBytes what keyScratch does for ForEachKeyBytes.
+	// It is a separate buffer so that reading a value inside a ForEachKeyBytes
+	// callback cannot rewrite the key being iterated.
+	strScratch []byte
+
 	// strictSkip makes the decoder validate the values it steps over rather
 	// than jumping past them.
 	//

@@ -123,7 +123,47 @@ func (v Value) ForEach(fn func(Value) bool) {
 }
 
 // ForEachKey calls fn for each field of an object until it returns false.
+// ForEachKey calls fn for every member of an object value, in document order,
+// with the member name and value. Iteration stops when fn returns false. The
+// name is a copy and stays valid after the call; use [Value.ForEachKeyBytes]
+// when the name is only read, to avoid one allocation per key.
 func (v Value) ForEachKey(fn func(string, Value) bool) {
+	v.forEachKeyRaw(func(raw []byte, val Value) bool {
+		key, _ := unquote(raw)
+		return fn(key, val)
+	})
+}
+
+// ForEachKeyBytes is [Value.ForEachKey] with the member name borrowed from the
+// document instead of copied: the same names in the same order, but no
+// allocation for a name that is plain ASCII. A name that needs unescaping or
+// UTF-8 repair is decoded into document-owned scratch.
+//
+// The slice is valid only until fn returns, and, for a repaired name, until
+// the next name is yielded. Copy it to keep it. The document must not be
+// mutated while iterating.
+func (v Value) ForEachKeyBytes(fn func([]byte, Value) bool) {
+	v.forEachKeyRaw(func(raw []byte, val Value) bool {
+		key := raw[1 : len(raw)-1]
+		if plainASCII(key) {
+			return fn(key, val)
+		}
+		if indexEscape(key) < 0 {
+			if validUTF8(key) {
+				return fn(key, val)
+			}
+			v.d.keyScratch = sanitizeInto(v.d.keyScratch[:0], key)
+			return fn(v.d.keyScratch, val)
+		}
+		v.d.keyScratch = unescapeInto(v.d.keyScratch[:0], key)
+		return fn(v.d.keyScratch, val)
+	})
+}
+
+// forEachKeyRaw walks the members of an object value in document order and
+// hands fn each raw name span, quotes included. Both public iterators decode
+// on top of this so their walking rules cannot drift apart.
+func (v Value) forEachKeyRaw(fn func(raw []byte, val Value) bool) {
 	if v.kind != Object {
 		return
 	}
@@ -140,14 +180,14 @@ func (v Value) ForEachKey(fn func(string, Value) bool) {
 				return
 			}
 		}
-		key, _ := unquote(d.data[i:kend])
+		raw := d.data[i:kend]
 		i = d.skip(kend)
 		if i >= v.end || d.data[i] != ':' {
 			return
 		}
 		i = d.skip(i + 1)
 		val, next, err := d.value(i)
-		if err != nil || !fn(key, val) {
+		if err != nil || !fn(raw, val) {
 			return
 		}
 		i = d.skip(next)
@@ -215,6 +255,37 @@ func (v Value) StringNoCopy() string {
 	}
 	s, _ := unquote(b)
 	return s
+}
+
+// StringBytes is [Value.StringNoCopy] for bytes: a clean string's decoded
+// form is borrowed from the document, and a string that needs escapes undone
+// or invalid UTF-8 repaired is decoded into document-owned scratch instead of
+// a fresh allocation. It returns nil for a non-string and for an empty string.
+//
+// The result is valid only until the next string or key read on this document.
+// It aliases the slice passed to [Parse] when borrowed, with the same
+// unenforced lifetime [Value.StringNoCopy] documents. Copy it to retain it.
+func (v Value) StringBytes() []byte {
+	if v.kind != String {
+		return nil
+	}
+	b := v.d.data[v.start:v.end]
+	if len(b) < 2 || b[0] != '"' || b[len(b)-1] != '"' {
+		return nil
+	}
+	in := b[1 : len(b)-1]
+	if plainASCII(in) {
+		return in
+	}
+	if indexEscape(in) < 0 {
+		if validUTF8(in) {
+			return in
+		}
+		v.d.strScratch = sanitizeInto(v.d.strScratch[:0], in)
+		return v.d.strScratch
+	}
+	v.d.strScratch = unescapeInto(v.d.strScratch[:0], in)
+	return v.d.strScratch
 }
 
 // Int returns a number value as an int64.
@@ -509,6 +580,23 @@ func asciiBytes(b []byte) bool {
 // library's own IndexByte is assembly and inlinable below that, and the strings
 // reaching here are tens of bytes.
 func indexEscape(b []byte) int { return bytes.IndexByte(b, '\\') }
+
+// sanitizeInto appends b to dst with invalid UTF-8 replaced by U+FFFD and
+// returns the extended buffer. It is sanitize for callers that own a reusable
+// buffer, which is how a borrowed key name is repaired without allocating.
+func sanitizeInto(dst, b []byte) []byte {
+	for i := 0; i < len(b); {
+		r, size := utf8.DecodeRune(b[i:])
+		if r == utf8.RuneError && size == 1 {
+			dst = utf8.AppendRune(dst, utf8.RuneError)
+			i++
+			continue
+		}
+		dst = append(dst, b[i:i+size]...)
+		i += size
+	}
+	return dst
+}
 
 func sanitize(s string) string {
 	// ASCII first, by hand. Nearly every string in nearly every document is
