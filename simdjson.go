@@ -248,8 +248,9 @@ func (p *Parser) Parse(data []byte) (*Doc, error) {
 
 // Parse indexes data and validates its structure.
 //
-// The returned Doc keeps data — it is not copied, and every string a Value
-// yields points into it unless the string contains an escape.
+// The returned Doc keeps data without copying it. Keep data unmodified while
+// using the document or borrowed results. [Value.Raw] borrows the input;
+// [Value.StringNoCopy] may borrow it. [Value.String] returns an independent copy.
 func Parse(data []byte) (*Doc, error) {
 	ix, err := buildIndex(data, nil, true)
 	if err != nil {
@@ -741,11 +742,8 @@ var valueStart = func() (t [256]uint8) {
 
 // validateValue is value() without the Value.
 //
-// The descent throws away every Value it builds — validateObject and
-// validateArray want only the offset the value ends at — and building one is
-// five words stored and returned per element. On canada.json, which is a
-// couple of million numbers, that is the single most repeated thing the parse
-// does.
+// validateObject and validateArray need only the offset where a value ends,
+// so this walk does not construct the four-field Value cursor for each element.
 //
 // It is a copy of value()'s dispatch rather than a flag on it, because a flag
 // would be a branch on the hottest path in the package to save a duplicate that
@@ -950,11 +948,8 @@ func (d *Doc) validateObject(i int) (int, error) {
 		if j >= len(data) || data[j] != '"' {
 			return 0, errAt("expected a string key", j)
 		}
-		// Straight to the string, not through value(). The byte at j has just
-		// been checked to be a quote, so the dispatch would re-derive what is
-		// already known, and the Value it builds is five words that nothing
-		// reads — only the key's end is wanted here. Keys are about half of
-		// every value() call on an object-heavy document.
+		// The byte at j is already known to be a quote. Find the key's end
+		// directly, without value()'s dispatch or constructing a Value cursor.
 		//
 		// The string's body is not checked here either: Parse validated every
 		// string in the document before the descent started.

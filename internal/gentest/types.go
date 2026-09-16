@@ -5,7 +5,7 @@
 // output fails a test rather than going unnoticed until someone regenerates.
 package gentest
 
-//go:generate sh -c "cd ../../tools && go run ./structgen -dir $(pwd)/../internal/gentest -types Outer"
+//go:generate go run ../../tools/structgen/main.go -types Outer,ZeroFields,FloatFields
 
 type Inner struct {
 	N int    `json:"n"`
@@ -52,3 +52,74 @@ type Declined struct {
 	Omi string         `json:"omi,omitempty"`
 	B   []byte         `json:"b"`
 }
+
+type ZeroNested struct {
+	N       int      `json:"n"`
+	Words   []string `json:"words"`
+	Skipped int      `json:"-"`
+	hidden  int
+}
+
+type ZeroValue struct{ N int }
+
+func (v ZeroValue) IsZero() bool { return v.N == 7 }
+
+type ZeroPointer struct{ N int }
+
+func (v *ZeroPointer) IsZero() bool { return v.N == 9 }
+
+type ZeroNumber int
+
+func (v ZeroNumber) IsZero() bool { return v == 11 }
+
+type WrongZeroSignature struct{ N int }
+
+func (WrongZeroSignature) IsZero() int { return 1 }
+
+type ZeroFields struct {
+	Numbers []int              `json:"numbers"`
+	Nested  ZeroNested         `json:"nested"`
+	Value   ZeroValue          `json:"value"`
+	Address ZeroPointer        `json:"address"`
+	Pointer *ZeroPointer       `json:"pointer"`
+	Values  []ZeroValue        `json:"values"`
+	Number  ZeroNumber         `json:"number"`
+	Wrong   WrongZeroSignature `json:"wrong"`
+}
+
+type PlainZeroFields ZeroFields
+
+// FloatFields covers each generated float position, including calls to a
+// nested generated encoder that has no registered adapter of its own.
+type FloatFields struct {
+	Leading   string      `json:"leading"`
+	F64       float64     `json:"f64"`
+	F32       float32     `json:"f32"`
+	Pointer64 *float64    `json:"pointer64"`
+	Pointer32 *float32    `json:"pointer32"`
+	Slice64   []float64   `json:"slice64"`
+	Slice32   []float32   `json:"slice32"`
+	Nested    FloatPair   `json:"nested"`
+	Pairs     []FloatPair `json:"pairs"`
+}
+
+type FloatPair struct {
+	F64 float64 `json:"f64"`
+	F32 float32 `json:"f32"`
+}
+
+type JSONValueMethod struct{ N int }
+
+func (JSONValueMethod) MarshalJSON() ([]byte, error) { return []byte(`"custom"`), nil }
+
+type JSONPointerMethod struct{ N int }
+
+func (*JSONPointerMethod) MarshalJSON() ([]byte, error) { return []byte(`"custom"`), nil }
+
+type TextValueMethod struct{ N int }
+
+func (TextValueMethod) MarshalText() ([]byte, error) { return []byte("custom"), nil }
+
+type TextPointerMethod struct{ N int }
+
+func (*TextPointerMethod) MarshalText() ([]byte, error) { return []byte("custom"), nil }

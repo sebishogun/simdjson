@@ -2,6 +2,7 @@ package main
 
 import (
 	"encoding/json"
+	"reflect"
 	"regexp"
 	"strings"
 	"testing"
@@ -21,6 +22,59 @@ BenchmarkAccessShape/early/gjson-32           1      8436 ns/op
 BenchmarkGetField/n=1000/ours-32              1     62839 ns/op   1813.36 MB/s
 ok  	github.com/sebishogun/simdjson/bench	0.412s
 `
+
+func TestRawSamplesRetainMetricsAndOrder(t *testing.T) {
+	lines := []string{
+		"BenchmarkMetrics-1 11 31.25 ns/op 50.4 MB/s 64 B/op 2 allocs/op 42 custom/op",
+		"BenchmarkMetrics-1 19 20 ns/op 78.75 MB/s 32 B/op 1 allocs/op",
+		"BenchmarkMetrics-1 23 25 ns/op 0 B/op 0 allocs/op",
+	}
+	got, err := parseSamples(lines)
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := []sample{
+		{Iterations: 11, Ns: 31.25, Mbps: 50.4, BytesPerOp: 64, AllocsPerOp: 2, Raw: lines[0]},
+		{Iterations: 19, Ns: 20, Mbps: 78.75, BytesPerOp: 32, AllocsPerOp: 1, Raw: lines[1]},
+		{Iterations: 23, Ns: 25, Raw: lines[2]},
+	}
+	if !reflect.DeepEqual(got, want) {
+		t.Fatalf("samples = %+v, want %+v", got, want)
+	}
+	data, err := json.Marshal(got)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var back []sample
+	if err := json.Unmarshal(data, &back); err != nil || !reflect.DeepEqual(back, want) {
+		t.Fatalf("raw samples changed across JSON: %+v, %v", back, err)
+	}
+}
+
+func TestMalformedSamplesCannotContributeAMinimum(t *testing.T) {
+	for _, line := range []string{
+		"BenchmarkBad-1",
+		"BenchmarkBad-1 nope 1 ns/op",
+		"BenchmarkBad-1 0 1 ns/op",
+		"BenchmarkBad-1 1 NaN ns/op",
+		"BenchmarkBad-1 1 +Inf ns/op",
+		"BenchmarkBad-1 1 -1 ns/op",
+		"BenchmarkBad-1 1 0 ns/op",
+		"BenchmarkBad-1 1 1 MB/s",
+		"BenchmarkBad-1 1 1 ns/op NaN MB/s",
+		"BenchmarkBad-1 1 1 ns/op -2 B/op",
+		"BenchmarkBad-1 1 1 ns/op invalid allocs/op",
+		"BenchmarkBad-1 1 1 ns/op 2 ns/op",
+	} {
+		samples, err := parseSamples([]string{line, "BenchmarkBad-1 1 10 ns/op 0 B/op 0 allocs/op"})
+		if err == nil || len(samples) != 1 || samples[0].Ns != 10 {
+			t.Errorf("bad sample %q was accepted or lost the valid sample: %+v, %v", line, samples, err)
+		}
+		if _, _, err := minSample([]string{line, "BenchmarkBad-1 1 10 ns/op"}); err == nil {
+			t.Errorf("malformed sample yielded an accepted minimum: %q", line)
+		}
+	}
+}
 
 func TestParseMin(t *testing.T) {
 	lines := resultLines("BenchmarkUnmarshalCitmStruct/sonic", []byte(benchOutput))

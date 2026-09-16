@@ -1520,7 +1520,7 @@ func TestTheWrongMdPreambleFindsTheFigureBlock(t *testing.T) {
 				return err
 			}
 			if info.IsDir() {
-				if info.Name() == ".git" || info.Name() == "testdata" {
+				if info.Name() == ".git" || info.Name() == "testdata" || path == ".bench" {
 					return filepath.SkipDir
 				}
 				return nil
@@ -1586,6 +1586,22 @@ type proseClaim struct {
 	wantBest func(ns, mbps map[string]float64) (ok bool, detail string)
 }
 
+// TWO ENTRIES WERE REMOVED FROM THIS LIST ON 2026-09-06, AND THE REASON IS NOT
+// THAT THEY STOPPED WORKING.
+//
+// They read the README's `Marshal large` sentence: "level with goccy at 3.3%"
+// and "ours in front". Both derived correctly from the pinned snapshot, which
+// is exactly the problem -- the pinned snapshot, compare-2026-08-08.json, is
+// the only one of the three committed under docs/bench/ where that row leads.
+// The same benchmark reads 1263 there, 2338 in compare-2026-08-22.json and
+// 1478 in compare-2026-08-23.json, putting us 1st, 5th and 4th of six. A gate
+// that re-derives a claim from the one snapshot chosen to carry it is a gate on
+// the arithmetic, not on the claim.
+//
+// The sentence was withdrawn, so the patterns had to go with it: this gate
+// requires each pattern to match exactly once, and a pattern matching nothing
+// fails. docs/archive/benchmark-snapshots.md holds the withdrawn sentences and
+// the three-snapshot table. Restoring either entry means re-measuring first.
 var readmeProseClaims = []proseClaim{{
 	what:    "citm decoded into a struct: segmentio's MB/s",
 	pattern: `segmentio's ([0-9,]+) MB/s now\s*\n?\s*trails`,
@@ -1621,23 +1637,10 @@ var readmeProseClaims = []proseClaim{{
 	pattern: `garbage per call to ([0-9]+) ns`,
 	want:    func(ns, _ map[string]float64) float64 { return ns["BenchmarkSMLUnmarshal/small/ours"] },
 }, {
-	what:    "how far Marshal large is from goccy",
-	pattern: `Marshal large is level with\s*\n?\s*goccy at ([0-9.]+)%`,
-	want: func(ns, _ map[string]float64) float64 {
-		return (ns["BenchmarkSMLMarshal/large/goccy"]/ns["BenchmarkSMLMarshal/large/ours"] - 1) * 100
-	},
-}, {
 	what:    "Marshal small is the row's best",
 	pattern: `Marshal small is the generated-encoder row\s*\n?\s*\(` + "`" + `tools/structgen` + "`" + `\), (now the row's best)`,
 	wantBest: func(ns, _ map[string]float64) (bool, string) {
 		return best6(ns, "BenchmarkSMLMarshal/small/")
-	},
-}, {
-	what:    "Marshal large has ours in front of goccy",
-	pattern: `Marshal large is level with[\s\S]{0,40}?%, (ours in front)`,
-	wantBest: func(ns, _ map[string]float64) (bool, string) {
-		o, g := ns["BenchmarkSMLMarshal/large/ours"], ns["BenchmarkSMLMarshal/large/goccy"]
-		return o < g, fmt.Sprintf("ours %v ns, goccy %v ns", o, g)
 	},
 }, {
 	what:    "the small decode row is past sonic",
@@ -1907,6 +1910,10 @@ func TestEveryTrailingCountLogIsGuardedByTFailed(t *testing.T) {
 
 	var files, tests, trailing, guarded int
 	err := filepath.WalkDir(".", func(p string, d fs.DirEntry, err error) error {
+		// Saved comparison worktrees and evidence are not active sources.
+		if err == nil && d.IsDir() && p == ".bench" {
+			return fs.SkipDir
+		}
 		if err != nil || d.IsDir() || !strings.HasSuffix(p, "_test.go") {
 			return err
 		}

@@ -241,8 +241,12 @@ are such a snapshot (verified 2026-08-13):
   not evidence. Below it, compare `perf stat -e instructions:u,cycles:u`
   (layout-independent) and read the disassembly.
 - **A/B builds are interleaved in one session**, compared on the minimum,
-  never across sessions. Run the machine quiet: load average under 1 for the
-  whole run, and run nothing else while benchmarks run.
+  never across sessions. Start each complete comparison attempt with one-minute
+  load average under 1; do not wait again between its individual samples.
+  Throughout the comparison, monitor unrelated CPU and I/O activity separately from the
+  benchmark process and its workers. Benchmark-generated load is expected,
+  especially for multicore cases; unrelated builds, tests, or jobs invalidate
+  the affected comparison. Record both total load and background activity.
 - **Never pipe a gate through `tail`** (or anything else) without `pipefail`:
   the pipe reports the last command's status and failures vanish. Run gates
   bare.
@@ -258,8 +262,9 @@ are such a snapshot (verified 2026-08-13):
 - **A target in no gate list does not run.** `bench-vs-test` and then `vet-v2`
   were both `.PHONY`, both documented, and both in no list. Add a new checking
   target to `verify` in the same commit and prove it with a planted failure.
-  `make test-huge` is the one deliberate exception: about 16 GiB, capped, and
-  a prerequisite of nothing.
+  `make test-huge` is the one deliberate exception: explicit memory and time
+  caps, and a prerequisite of nothing. Select its limits for the host using
+  docs/verification.md; the default cap can be too small for boundary tests.
 - **Releases are a maintainer decision, and never with a known blocker.** The
   release gates are the root gates green (`go test ./...`, `go test -race
   ./...`, `go vet ./...`, purego, `make fmt-check`, `make test-tiers`) with

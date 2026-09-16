@@ -58,11 +58,9 @@ func (d *Doc) Path(path string) Value { return d.root.Path(path) }
 
 // GetPath indexes data and returns the value at path.
 //
-// It does not validate the whole document, only the part it walks through —
-// the same contract gjson.Get has, and for the same reason: a caller pulling
-// one field out of a payload is not asking whether the other fields are
-// well-formed, and proving it costs four times what finding the field does.
-// Use [Parse] when the answer matters.
+// It uses [Scan] and does not validate the complete JSON grammar. Malformed
+// input may yield incorrect or absent values. Use [Parse] followed by
+// [Doc.Path] when full validation is required.
 //
 // For more than one query on the same document, index once with [Parser.Scan]
 // or [Parse] and use [Doc.Path]. That is the whole point of having an index and
@@ -73,9 +71,9 @@ func (d *Doc) Path(path string) Value { return d.root.Path(path) }
 //	one field, near the back    gjson 105 us   this  85 us
 //	ten fields                  gjson 634 us   this 239 us
 //
-// It returns no error: a document that does not parse gives an Invalid Value,
-// the same as a path that does not exist. [Value.Exists] tells them apart from
-// a value that is there.
+// It returns no error: if Scan rejects the input or the path is absent, the
+// result is an Invalid Value. [Value.Exists] reports whether a value was found;
+// it does not establish that the input is valid JSON.
 func GetPath(data []byte, path string) Value {
 	d, err := Scan(data)
 	if err != nil {

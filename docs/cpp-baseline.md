@@ -1,60 +1,71 @@
-# The C++ simdjson baseline
+# The C++ simdjson comparison
 
-What the original does on this machine, same corpus bytes, single thread,
-minimum of eight. simdjson 4.6.4 amalgamation, clang -O3 -march=native;
-`make bench-cpp` reproduces it (the amalgamation is fetched on demand, not
-committed). Our numbers are the same session's `BenchmarkCorpus` minima.
+This comparison measures the original C++ simdjson and this Go library on
+identical JSON bytes. The repository pins C++ simdjson **4.6.11**. The Go
+workflow builds a small C++ executable for this comparison; consuming the Go
+library still requires neither C++ nor cgo.
 
-| MB/s, single thread | C++ parse (validated tape) | ours `Parse` (validated) | ours `Scan` (index only) |
-|---|---|---|---|
-| twitter | 6,997 | 3,189 | 12,537 |
-| citm | 6,856 | 3,150 | 8,902 |
-| canada | 1,602 | **1,982** | 6,808 |
+Run the complete comparison from the repository root:
 
-Reading it honestly:
+```sh
+make bench-cpp-suite
+```
 
-- **C++ leads validated parsing 2.2× on the string-heavy corpora.** Its tape
-  build fuses structure, UTF-8 and value validation into one branch-free
-  pass; our `Parse` is the index plus a grammar descent. That is the
-  architectural bill for a navigable `Doc` with encoding/json's exact error
-  surface, in Go, with no cgo.
-- **canada is ours, against the original.** 1,980 vs 1,602: the SWAR digit
-  runs in the number validator outrun their float parse on the corpus that
-  is nothing but floats.
-- `Scan` is a different contract (no validation) and is not comparable to
-  their parse; the row is there because its consumers exist.
-- Their `ondemand` two-field read measures 14,048 MB/s on twitter — the
-  never-materialize design at its best; our `GetPath` class serves the same
-  use.
-- **Past 8 MB it inverts on numbers and does not invert on strings.** C++
-  simdjson does not parallelize a single document (one worker thread pipelines
-  stage 1 of the *next* batch; ceiling 2× and only for many-document streams).
-  This library shards one. Measured 2026-08-23, same machine, same bytes, both
-  engines interleaved in one session at load average 1.2–1.7, minimum of the
-  runs, our `Parse` against their `dom::parser::parse`:
+The default inventory has three operations on twelve vendored documents and
+one targeted lookup on the Twitter document. Each case uses eight processes
+per implementation, interleaved in one comparison. Go uses one processor by
+default, and the C++ operation runs on one thread. The recorded executable,
+compiler flags, library version, input checksums, process outcomes, individual
+samples, and machine observations identify each result.
 
-  | 64 MB document | C++ | ours | |
-  |---|---|---|---|
-  | numbers-heavy (`canada` ×30) | 1,552 | **14,670** | ours **9.45×** |
-  | string-heavy (`twitter.statuses` repeated) | 6,110 | 3,414 | C++ 1.79× |
+## Operations
 
-  Sharding **amplifies the per-corpus gap; it does not reverse it.** canada was
-  already ours at 2 MB and 32 cores turn 1.24× into 9.45×; twitter was theirs
-  by 2.2× and 32 cores get us to 1.79× behind, not ahead. On the string-heavy
-  shape the gap converges rather than closing: 2.50× at 8 MB, 1.85× at 64 MB,
-  1.81× at 512 MB, both curves flat by then (ours ~3.4 GB/s, theirs ~6.2).
+| Operation | Work included in the timer | Interpretation |
+|---|---|---|
+| `parse` | Validate JSON and build a representation that supports navigation | C++ converts scalar values during parsing. Go retains offsets and converts values when accessed. |
+| `walk` | Visit and count nodes in an already parsed document | This measures public navigation APIs. Go object iteration still decodes or copies keys; C++ performed that work during parsing. |
+| `consume` | Parse, read every decoded key and scalar value, and calculate a common result fingerprint | This includes the work of accessing the complete document. The fingerprint checks that timed work contributes to the result. |
+| `lookup` | Read integer `search_metadata.count` | Input is known valid and has unique, exact, unescaped target keys. This operation does not establish whole-document validation. |
 
-  C++ is number-bound, not size-bound — 1,555 MB/s on a 2.15 MB canada and
-  1,552 MB/s on a 64 MB one. Our `Scan` at 64 MB is 40.2 GB/s, above the
-  31 GB/s the README quotes, but it is the index-only contract and is not
-  comparable to their parse.
+The fingerprint is a simple aggregate of decoded bytes and values, not a
+cryptographic hash or a proof of arbitrary JSON equivalence. Numeric values
+use finite binary64, including its rounding of large integers; both signs
+of zero normalize to positive zero. The standard Go JSON decoder provides
+independent expected results during preparation. Both implementations check
+their results outside the timed work.
 
-  What this replaces: the sentence here said the comparison inverts past 8 MB,
-  unconditionally, citing `Parse` 11.5 GB/s. **Nobody had run the C++ baseline
-  above 2.84 MB** — `make bench-cpp` hardcodes twelve corpora, the largest
-  `marine_ik` — so the inversion was an inference from their threading model,
-  not a measurement. It is right for numbers and wrong for strings.
+Input loading, parser construction, preparation checks, and one explicit
+warmup operation are outside the timer. Matched samples use the same fixed
+operation count. The default repeats each in-memory document until at least
+1 GiB has been processed per sample; it does not measure reading a 1 GiB file
+from storage. C++ results have no Go allocation measurements.
 
-The gap statement for the README stays what it is: fastest **Go** JSON
-library; the original C++ remains faster at single-threaded validated
-parsing of string-heavy documents, and this table is the size of that gap.
+## Larger inputs and parallel execution
+
+```sh
+# Repeat whole Canada documents into an array of at least 64 MiB.
+make bench-cpp-suite CPP_PLAN_ARGS='-cpus 1 -cpp-repeat-corpus canada -cpp-repeat-bytes 67108864'
+
+# Allow Go to use 32 processors on the same input shape.
+make bench-cpp-suite CPP_PLAN_ARGS='-cpus 32 -cpp-repeat-corpus canada -cpp-repeat-bytes 67108864'
+```
+
+The repeated-input generator accepts `canada` or `twitter`. It retains whole
+documents, so actual bytes round upward from the requested size. Repetition
+count, actual size, and source and generated-file checksums are saved. The
+`-cpus` setting permits Go parallelism; individual operations may still run
+serially. The C++ operation remains single threaded. Compare these settings
+as separate workloads with their processor counts stated.
+
+Each complete comparison starts with one-minute load below 1. Background CPU
+and I/O are monitored across all samples and the gaps between them. Only
+accepted, complete comparisons contribute results. Report minima together
+with the sample distribution; differences below the repository's 8.3% timing
+floor require additional evidence. These workloads establish performance for
+their operations and inputs, not a universal fastest JSON implementation.
+
+See [Reproducible benchmarks](benchmarking.md) for preparation, custom inputs,
+matching source versions, saved-result validation, and monitoring limits.
+The [historical comparison record](archive/cpp-baseline-history-2026-09-15.md)
+preserves earlier measurements and their stated conditions. The current
+candidate's complete comparison remains an open release check.

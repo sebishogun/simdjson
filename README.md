@@ -93,8 +93,8 @@ accept dotted strings, array indices, wildcards or queries.
 On gjson's own published fixture and rotated paths
 (bench/getpath_rows_test.go — the 506-byte widget document), gjson and
 jsonparser answer a one-shot path in about 145 ns where `GetPath` costs 575 ns.
-They scan forward and stop; this indexes first, and `GetPath`'s documented
-promise that malformed input yields `Invalid` is what that index buys. From the
+They scan forward and stop; `GetPath` indexes without full grammar validation.
+Use `Parse` when every part of the input must be validated. From the
 second query on the same document, `Parse` plus `Doc.Path` runs each path at 139
 ns, level with gjson's every-query price.
 
@@ -274,9 +274,11 @@ why (537 decode instructions per field here against its 680 for
 everything). Getting the small decode row from 1,042 ns and 5.2 KB of
 garbage per call to 416 ns and 323 B — past sonic — is what this table's
 first measurement bought; Marshal small is the generated-encoder row
-(`tools/structgen`), now the row's best, and Marshal large is level with
-goccy at 3.3%, ours in front. Everything else in the
-column beats every library except goccy at every size. citm is goccy's row, cut
+(`tools/structgen`), now the row's best. Marshal large is not ranked here: it
+moves further between the snapshots under [docs/bench/](docs/bench/) than a
+ranking survives, and
+[docs/archive/benchmark-snapshots.md](docs/archive/benchmark-snapshots.md) has
+the row read across all three. citm is goccy's row, cut
 from 41% to 16% by the one-walk integer parse (segmentio's 1,410 MB/s now
 trails our 1,537): tiny objects of small integers, where a hand-tuned
 scanner pays less per token than this design's index amortizes. An index-free prototype measured

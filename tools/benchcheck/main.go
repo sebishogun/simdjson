@@ -88,6 +88,7 @@ func main() {
 	// reported no regressions, because the second run was the faster one.
 	agree := flag.Bool("agree", false,
 		"compare two runs of the same code: fail on a difference in either direction")
+	maxLoad := flag.Float64("maxload", 4, "refuse to run when the one-minute load average is above this")
 	flag.Parse()
 
 	// Whether -threshold was given rather than defaulted. The exemptions in
@@ -103,8 +104,6 @@ func main() {
 			strictAsked = true
 		}
 	})
-	maxLoad := flag.Float64("maxload", 4, "refuse to run when the one-minute load average is above this")
-
 	if err := requireQuiet(*maxLoad); err != nil {
 		fmt.Fprintln(os.Stderr, "benchcheck:", err)
 		os.Exit(2)

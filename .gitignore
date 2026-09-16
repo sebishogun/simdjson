@@ -1,3 +1,6 @@
 
 # Test binaries from `go test -c`, which git add -A will otherwise sweep in.
 *.test
+
+# Reproducible benchmark binaries, downloaded peers, and raw session output.
+/.bench/

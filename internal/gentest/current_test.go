@@ -11,6 +11,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"strings"
 	"testing"
 )
 
@@ -20,7 +21,7 @@ func TestGeneratedFileIsCurrent(t *testing.T) {
 	}
 	dir := t.TempDir()
 	out := filepath.Join(dir, "gen.go")
-	if b, err := structgen(t, out, "Outer"); err != nil {
+	if b, err := structgen(t, out, "Outer,ZeroFields,FloatFields"); err != nil {
 		t.Fatalf("running structgen: %v\n%s", err, b)
 	}
 	got, err := os.ReadFile(out)
@@ -50,6 +51,22 @@ func TestGeneratorDeclines(t *testing.T) {
 	}
 	if !contains(string(b), "declined Declined") {
 		t.Errorf("structgen failed but not by declining:\n%s", b)
+	}
+}
+
+func TestGeneratorDeclinesTopLevelMarshalMethods(t *testing.T) {
+	if testing.Short() {
+		t.Skip("-short: runs the generator")
+	}
+	names := []string{"JSONValueMethod", "JSONPointerMethod", "TextValueMethod", "TextPointerMethod"}
+	b, err := structgen(t, filepath.Join(t.TempDir(), "gen.go"), strings.Join(names, ","))
+	if err == nil {
+		t.Fatalf("structgen accepted types with top-level marshal methods:\n%s", b)
+	}
+	for _, name := range names {
+		if !strings.Contains(string(b), "declined "+name+": has its own MarshalJSON or MarshalText") {
+			t.Errorf("structgen did not decline %s for its marshal method:\n%s", name, b)
+		}
 	}
 }
 

@@ -159,8 +159,9 @@ func (v Value) ForEachKey(fn func(string, Value) bool) {
 
 // String returns a string value's contents, or "" for anything else.
 //
-// A string with no escape is returned without copying the bytes out of the
-// document; one with an escape is decoded into a new string.
+// The result does not alias the document: clean strings are copied, escapes
+// are decoded, and invalid UTF-8 is replaced. Use [Value.StringNoCopy] for a
+// borrowed view when no unescaping or UTF-8 repair is needed.
 func (v Value) String() string {
 	if v.kind != String {
 		return ""

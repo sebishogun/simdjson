@@ -66,6 +66,20 @@ func (e *encodeState) marshalParallelSlice(rv reflect.Value) (bool, error) {
 	if maxw < 2 {
 		return false, nil
 	}
+	// A whole-value encoder can emit any JSON shape or depend on the whole
+	// slice. Its output cannot be reconstructed by encoding and joining ranges.
+	// Top-level values are not addressable, so pointer-only methods do not apply.
+	// []any cannot have methods or a whole-slice registration; keep its common
+	// path free of a registry lookup.
+	t := rv.Type()
+	if t != anySliceType {
+		if _, ok := registeredEncoderFor(t); ok {
+			return false, nil
+		}
+		if t.Implements(marshalerType) || t.Implements(textMarshalerType) {
+			return false, nil
+		}
+	}
 
 	// Element zero is encoded serially into the output first, and its size
 	// decides for the rest. The pooled hint is the WHOLE last output, and

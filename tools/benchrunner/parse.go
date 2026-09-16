@@ -3,7 +3,9 @@ package main
 import (
 	"bufio"
 	"bytes"
+	"errors"
 	"fmt"
+	"math"
 	"math/rand/v2"
 	"regexp"
 	"sort"
@@ -23,6 +25,170 @@ const (
 	reasonFiltered = "filtered by -bench"
 	reasonNoResult = "no result at 1x"
 )
+
+// A manifest contains complete, suffix-free row names, one per line. Blank
+// lines and lines beginning with # are ignored. Sorting makes a seed replay
+// the same order whether names came from discovery or a manifest.
+func parseManifest(data []byte) ([]string, error) {
+	seen := map[string]bool{}
+	var names []string
+	sc := bufio.NewScanner(bytes.NewReader(data))
+	for line := 1; sc.Scan(); line++ {
+		name := strings.TrimSpace(sc.Text())
+		if name == "" || strings.HasPrefix(name, "#") {
+			continue
+		}
+		if !strings.HasPrefix(name, "Benchmark") || len(strings.Fields(name)) != 1 ||
+			strings.Contains(name, "//") || strings.HasSuffix(name, "/") {
+			return nil, fmt.Errorf("line %d: invalid benchmark name %q", line, name)
+		}
+		if seen[name] {
+			return nil, fmt.Errorf("line %d: duplicate benchmark %q", line, name)
+		}
+		seen[name] = true
+		names = append(names, name)
+	}
+	if err := sc.Err(); err != nil {
+		return nil, err
+	}
+	if len(names) == 0 {
+		return nil, fmt.Errorf("no benchmark names")
+	}
+	sort.Strings(names)
+	return names, nil
+}
+
+// sample retains the measured values and the original line, including any
+// extra metrics. Zero MB/s means the benchmark did not report throughput.
+type sample struct {
+	Iterations  uint64  `json:"iterations"`
+	Ns          float64 `json:"ns"`
+	Mbps        float64 `json:"mbps"`
+	BytesPerOp  float64 `json:"bytesPerOp"`
+	AllocsPerOp float64 `json:"allocsPerOp"`
+	Raw         string  `json:"raw"`
+}
+
+func parseSamples(lines []string) ([]sample, error) {
+	var samples []sample
+	var problems []error
+	for _, line := range lines {
+		s, err := parseSample(line)
+		if err != nil {
+			problems = append(problems, err)
+			continue
+		}
+		samples = append(samples, s)
+	}
+	return samples, errors.Join(problems...)
+}
+
+func parseSample(line string) (sample, error) {
+	return parseSampleMetrics(line, true)
+}
+
+// Measured subprocesses always run with -test.benchmem. The legacy minimum
+// parser also reads old result files without memory columns.
+func parseSampleMetrics(line string, requireMemory bool) (sample, error) {
+	s := sample{Raw: line}
+	fields := strings.Fields(line)
+	if len(fields) < 4 {
+		return s, fmt.Errorf("short benchmark result: %q", line)
+	}
+	if len(fields)%2 != 0 {
+		return s, fmt.Errorf("unpaired benchmark metric: %q", line)
+	}
+	var err error
+	s.Iterations, err = strconv.ParseUint(fields[1], 10, 64)
+	if err != nil || s.Iterations == 0 {
+		return s, fmt.Errorf("invalid iteration count: %q", line)
+	}
+	seen := map[string]bool{}
+	for i := 2; i+1 < len(fields); i += 2 {
+		unit := fields[i+1]
+		value, err := strconv.ParseFloat(fields[i], 64)
+		if err != nil || math.IsNaN(value) || math.IsInf(value, 0) {
+			return s, fmt.Errorf("invalid %s metric: %q", unit, line)
+		}
+		var dst *float64
+		switch unit {
+		case "ns/op":
+			dst = &s.Ns
+		case "MB/s":
+			dst = &s.Mbps
+		case "B/op":
+			dst = &s.BytesPerOp
+		case "allocs/op":
+			dst = &s.AllocsPerOp
+		default:
+			continue
+		}
+		if value < 0 || seen[unit] {
+			return s, fmt.Errorf("invalid %s metric: %q", unit, line)
+		}
+		*dst, seen[unit] = value, true
+	}
+	if !seen["ns/op"] || s.Ns <= 0 {
+		return s, fmt.Errorf("no positive ns/op result: %q", line)
+	}
+	if requireMemory && (!seen["B/op"] || !seen["allocs/op"]) {
+		return s, fmt.Errorf("missing B/op or allocs/op metric: %q", line)
+	}
+	return s, nil
+}
+
+// parseMeasuredOutput inspects every result-like record before selecting the
+// requested row. Short or malformed extra records must not disappear just
+// because the requested row already printed enough valid samples. Verbose Go
+// benchmark announcements contain only a name and are not result records.
+func parseMeasuredOutput(name string, out []byte) ([]sample, error) {
+	var samples []sample
+	var problems []error
+	sc := bufio.NewScanner(bytes.NewReader(out))
+	sc.Buffer(make([]byte, 0, 1<<20), 1<<20)
+	for sc.Scan() {
+		line := sc.Text()
+		fields := strings.Fields(line)
+		if len(fields) < 2 || !strings.HasPrefix(fields[0], "Benchmark") {
+			continue
+		}
+		s, err := parseSample(line)
+		if err != nil {
+			problems = append(problems, err)
+		}
+		if other := stripSuffix(fields[0]); other != name {
+			problems = append(problems, fmt.Errorf("unexpected benchmark result %s", other))
+		} else if err == nil {
+			samples = append(samples, s)
+		}
+	}
+	if err := sc.Err(); err != nil {
+		problems = append(problems, err)
+	}
+	return samples, errors.Join(problems...)
+}
+
+// Go emits skipped benchmark names and their indented log messages only in
+// verbose mode. The name in --- SKIP is the full b.name without a CPU suffix.
+func discoverySkips(out []byte) ([]skippedEntry, error) {
+	var skipped []skippedEntry
+	active := -1
+	sc := bufio.NewScanner(bytes.NewReader(out))
+	sc.Buffer(make([]byte, 0, 1<<20), 1<<20)
+	for sc.Scan() {
+		line := sc.Text()
+		fields := strings.Fields(line)
+		if len(fields) >= 3 && fields[0] == "---" && fields[1] == "SKIP:" && strings.HasPrefix(fields[2], "Benchmark") {
+			skipped = append(skipped, skippedEntry{fields[2], "skipped during discovery"})
+			active = len(skipped) - 1
+		} else if active >= 0 && len(line) > 0 && (line[0] == ' ' || line[0] == '\t') && len(fields) > 0 {
+			skipped[active].Reason += ": " + strings.TrimSpace(line)
+		} else {
+			active = -1
+		}
+	}
+	return skipped, sc.Err()
+}
 
 // listBenchmarks parses `-test.list '^Benchmark'` output: one plain top-level
 // benchmark name per line, no execution involved.
@@ -148,32 +314,23 @@ func resultLines(name string, out []byte) []string {
 // cost. The MB/s column exists only when the benchmark called SetBytes; lines
 // without it contribute MB/s 0.
 func minSample(lines []string) (ns, mbps float64, err error) {
-	best := 0.0
-	found := false
+	var samples []sample
 	for _, line := range lines {
-		fields := strings.Fields(line)
-		v, ok := firstNs(fields)
-		if !ok {
-			continue
+		s, err := parseSampleMetrics(line, false)
+		if err != nil {
+			return 0, 0, err
 		}
-		// MB/s comes right after ns/op when the benchmark called SetBytes.
-		m := 0.0
-		for i := 0; i+1 < len(fields); i++ {
-			if fields[i+1] == "ns/op" && i+3 < len(fields) && fields[i+3] == "MB/s" {
-				if f, perr := strconv.ParseFloat(fields[i+2], 64); perr == nil {
-					m = f
-				}
-				break
-			}
-		}
-		if !found || v < best {
-			best, mbps, found = v, m, true
-		}
+		samples = append(samples, s)
 	}
-	if !found {
+	if len(samples) == 0 {
 		return 0, 0, fmt.Errorf("no ns/op result for this benchmark")
 	}
-	return best, mbps, nil
+	for i, s := range samples {
+		if i == 0 || s.Ns < ns {
+			ns, mbps = s.Ns, s.Mbps
+		}
+	}
+	return ns, mbps, nil
 }
 
 // firstNs returns the value preceding the first ns/op token in a result

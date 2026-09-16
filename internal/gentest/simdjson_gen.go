@@ -3,6 +3,7 @@
 package gentest
 
 import (
+	"reflect"
 	"unsafe"
 
 	"github.com/sebishogun/simdjson"
@@ -10,9 +11,14 @@ import (
 
 func init() {
 	simdjson.RegisterEncoder[Outer](encodeOuter)
+	simdjson.RegisterEncoder[ZeroFields](encodeZeroFields)
+	simdjson.RegisterEncoder[FloatFields](encodeFloatFields)
 }
 
 func encodeInner(dst []byte, p unsafe.Pointer, o simdjson.Options) []byte {
+	if o.OmitZeroStructFields {
+		return encodeInnerOmitZero(dst, p, o)
+	}
 	v := (*Inner)(p)
 	_ = v
 	dst = append(dst, "{\"n\":"...)
@@ -22,7 +28,31 @@ func encodeInner(dst []byte, p unsafe.Pointer, o simdjson.Options) []byte {
 	return append(dst, '}')
 }
 
+func encodeInnerOmitZero(dst []byte, p unsafe.Pointer, o simdjson.Options) []byte {
+	v := (*Inner)(p)
+	dst = append(dst, '{')
+	start := len(dst)
+	if !(v.N == 0) {
+		if len(dst) > start {
+			dst = append(dst, ',')
+		}
+		dst = append(dst, "\"n\":"...)
+		dst = simdjson.AppendInt(dst, int64(v.N))
+	}
+	if !(v.S == "") {
+		if len(dst) > start {
+			dst = append(dst, ',')
+		}
+		dst = append(dst, "\"s\":"...)
+		dst = simdjson.AppendString(dst, v.S, o)
+	}
+	return append(dst, '}')
+}
+
 func encodeOuter(dst []byte, p unsafe.Pointer, o simdjson.Options) []byte {
+	if o.OmitZeroStructFields {
+		return encodeOuterOmitZero(dst, p, o)
+	}
 	v := (*Outer)(p)
 	_ = v
 	dst = append(dst, "{\"id\":"...)
@@ -64,6 +94,582 @@ func encodeOuter(dst []byte, p unsafe.Pointer, o simdjson.Options) []byte {
 			dst = simdjson.AppendString(dst, v.Words[i], o)
 		}
 		dst = append(dst, ']')
+	}
+	return append(dst, '}')
+}
+
+func encodeOuterOmitZero(dst []byte, p unsafe.Pointer, o simdjson.Options) []byte {
+	v := (*Outer)(p)
+	dst = append(dst, '{')
+	start := len(dst)
+	if !(v.ID == 0) {
+		if len(dst) > start {
+			dst = append(dst, ',')
+		}
+		dst = append(dst, "\"id\":"...)
+		dst = simdjson.AppendInt(dst, int64(v.ID))
+	}
+	if !(v.Name == "") {
+		if len(dst) > start {
+			dst = append(dst, ',')
+		}
+		dst = append(dst, "\"name\":"...)
+		dst = simdjson.AppendString(dst, v.Name, o)
+	}
+	if !(!v.Ok) {
+		if len(dst) > start {
+			dst = append(dst, ',')
+		}
+		dst = append(dst, "\"ok\":"...)
+		dst = simdjson.AppendBool(dst, v.Ok)
+	}
+	if !(v.Ratio == 0) {
+		if len(dst) > start {
+			dst = append(dst, ',')
+		}
+		dst = append(dst, "\"ratio\":"...)
+		dst = simdjson.AppendFloat(dst, v.Ratio, 64)
+	}
+	if !(v.Small == 0) {
+		if len(dst) > start {
+			dst = append(dst, ',')
+		}
+		dst = append(dst, "\"small\":"...)
+		dst = simdjson.AppendInt(dst, int64(v.Small))
+	}
+	if !(v.U == 0) {
+		if len(dst) > start {
+			dst = append(dst, ',')
+		}
+		dst = append(dst, "\"u\":"...)
+		dst = simdjson.AppendUint(dst, uint64(v.U))
+	}
+	if !(reflect.ValueOf(&v.Kid).Elem().IsZero()) {
+		if len(dst) > start {
+			dst = append(dst, ',')
+		}
+		dst = append(dst, "\"kid\":"...)
+		dst = encodeInner(dst, unsafe.Pointer(&v.Kid), o)
+	}
+	if !(v.Kids == nil) {
+		if len(dst) > start {
+			dst = append(dst, ',')
+		}
+		dst = append(dst, "\"kids\":"...)
+		if v.Kids == nil {
+			dst = append(dst, "null"...)
+		} else {
+			dst = append(dst, '[')
+			for i := range v.Kids {
+				if i > 0 {
+					dst = append(dst, ',')
+				}
+				dst = encodeInner(dst, unsafe.Pointer(&v.Kids[i]), o)
+			}
+			dst = append(dst, ']')
+		}
+	}
+	if !(v.Words == nil) {
+		if len(dst) > start {
+			dst = append(dst, ',')
+		}
+		dst = append(dst, "\"words\":"...)
+		if v.Words == nil {
+			dst = append(dst, "null"...)
+		} else {
+			dst = append(dst, '[')
+			for i := range v.Words {
+				if i > 0 {
+					dst = append(dst, ',')
+				}
+				dst = simdjson.AppendString(dst, v.Words[i], o)
+			}
+			dst = append(dst, ']')
+		}
+	}
+	return append(dst, '}')
+}
+
+func encodeZeroNested(dst []byte, p unsafe.Pointer, o simdjson.Options) []byte {
+	if o.OmitZeroStructFields {
+		return encodeZeroNestedOmitZero(dst, p, o)
+	}
+	v := (*ZeroNested)(p)
+	_ = v
+	dst = append(dst, "{\"n\":"...)
+	dst = simdjson.AppendInt(dst, int64(v.N))
+	dst = append(dst, ",\"words\":"...)
+	if v.Words == nil {
+		dst = append(dst, "null"...)
+	} else {
+		dst = append(dst, '[')
+		for i := range v.Words {
+			if i > 0 {
+				dst = append(dst, ',')
+			}
+			dst = simdjson.AppendString(dst, v.Words[i], o)
+		}
+		dst = append(dst, ']')
+	}
+	return append(dst, '}')
+}
+
+func encodeZeroNestedOmitZero(dst []byte, p unsafe.Pointer, o simdjson.Options) []byte {
+	v := (*ZeroNested)(p)
+	dst = append(dst, '{')
+	start := len(dst)
+	if !(v.N == 0) {
+		if len(dst) > start {
+			dst = append(dst, ',')
+		}
+		dst = append(dst, "\"n\":"...)
+		dst = simdjson.AppendInt(dst, int64(v.N))
+	}
+	if !(v.Words == nil) {
+		if len(dst) > start {
+			dst = append(dst, ',')
+		}
+		dst = append(dst, "\"words\":"...)
+		if v.Words == nil {
+			dst = append(dst, "null"...)
+		} else {
+			dst = append(dst, '[')
+			for i := range v.Words {
+				if i > 0 {
+					dst = append(dst, ',')
+				}
+				dst = simdjson.AppendString(dst, v.Words[i], o)
+			}
+			dst = append(dst, ']')
+		}
+	}
+	return append(dst, '}')
+}
+
+func encodeZeroValue(dst []byte, p unsafe.Pointer, o simdjson.Options) []byte {
+	if o.OmitZeroStructFields {
+		return encodeZeroValueOmitZero(dst, p, o)
+	}
+	v := (*ZeroValue)(p)
+	_ = v
+	dst = append(dst, "{\"N\":"...)
+	dst = simdjson.AppendInt(dst, int64(v.N))
+	return append(dst, '}')
+}
+
+func encodeZeroValueOmitZero(dst []byte, p unsafe.Pointer, o simdjson.Options) []byte {
+	v := (*ZeroValue)(p)
+	dst = append(dst, '{')
+	start := len(dst)
+	if !(v.N == 0) {
+		if len(dst) > start {
+			dst = append(dst, ',')
+		}
+		dst = append(dst, "\"N\":"...)
+		dst = simdjson.AppendInt(dst, int64(v.N))
+	}
+	return append(dst, '}')
+}
+
+func encodeZeroPointer(dst []byte, p unsafe.Pointer, o simdjson.Options) []byte {
+	if o.OmitZeroStructFields {
+		return encodeZeroPointerOmitZero(dst, p, o)
+	}
+	v := (*ZeroPointer)(p)
+	_ = v
+	dst = append(dst, "{\"N\":"...)
+	dst = simdjson.AppendInt(dst, int64(v.N))
+	return append(dst, '}')
+}
+
+func encodeZeroPointerOmitZero(dst []byte, p unsafe.Pointer, o simdjson.Options) []byte {
+	v := (*ZeroPointer)(p)
+	dst = append(dst, '{')
+	start := len(dst)
+	if !(v.N == 0) {
+		if len(dst) > start {
+			dst = append(dst, ',')
+		}
+		dst = append(dst, "\"N\":"...)
+		dst = simdjson.AppendInt(dst, int64(v.N))
+	}
+	return append(dst, '}')
+}
+
+func encodeWrongZeroSignature(dst []byte, p unsafe.Pointer, o simdjson.Options) []byte {
+	if o.OmitZeroStructFields {
+		return encodeWrongZeroSignatureOmitZero(dst, p, o)
+	}
+	v := (*WrongZeroSignature)(p)
+	_ = v
+	dst = append(dst, "{\"N\":"...)
+	dst = simdjson.AppendInt(dst, int64(v.N))
+	return append(dst, '}')
+}
+
+func encodeWrongZeroSignatureOmitZero(dst []byte, p unsafe.Pointer, o simdjson.Options) []byte {
+	v := (*WrongZeroSignature)(p)
+	dst = append(dst, '{')
+	start := len(dst)
+	if !(v.N == 0) {
+		if len(dst) > start {
+			dst = append(dst, ',')
+		}
+		dst = append(dst, "\"N\":"...)
+		dst = simdjson.AppendInt(dst, int64(v.N))
+	}
+	return append(dst, '}')
+}
+
+func encodeZeroFields(dst []byte, p unsafe.Pointer, o simdjson.Options) []byte {
+	if o.OmitZeroStructFields {
+		return encodeZeroFieldsOmitZero(dst, p, o)
+	}
+	v := (*ZeroFields)(p)
+	_ = v
+	dst = append(dst, "{\"numbers\":"...)
+	if v.Numbers == nil {
+		dst = append(dst, "null"...)
+	} else {
+		dst = append(dst, '[')
+		for i := range v.Numbers {
+			if i > 0 {
+				dst = append(dst, ',')
+			}
+			dst = simdjson.AppendInt(dst, int64(v.Numbers[i]))
+		}
+		dst = append(dst, ']')
+	}
+	dst = append(dst, ",\"nested\":"...)
+	dst = encodeZeroNested(dst, unsafe.Pointer(&v.Nested), o)
+	dst = append(dst, ",\"value\":"...)
+	dst = encodeZeroValue(dst, unsafe.Pointer(&v.Value), o)
+	dst = append(dst, ",\"address\":"...)
+	dst = encodeZeroPointer(dst, unsafe.Pointer(&v.Address), o)
+	dst = append(dst, ",\"pointer\":"...)
+	if v.Pointer == nil {
+		dst = append(dst, "null"...)
+	} else {
+		dst = encodeZeroPointer(dst, unsafe.Pointer(v.Pointer), o)
+	}
+	dst = append(dst, ",\"values\":"...)
+	if v.Values == nil {
+		dst = append(dst, "null"...)
+	} else {
+		dst = append(dst, '[')
+		for i := range v.Values {
+			if i > 0 {
+				dst = append(dst, ',')
+			}
+			dst = encodeZeroValue(dst, unsafe.Pointer(&v.Values[i]), o)
+		}
+		dst = append(dst, ']')
+	}
+	dst = append(dst, ",\"number\":"...)
+	dst = simdjson.AppendInt(dst, int64(v.Number))
+	dst = append(dst, ",\"wrong\":"...)
+	dst = encodeWrongZeroSignature(dst, unsafe.Pointer(&v.Wrong), o)
+	return append(dst, '}')
+}
+
+func encodeZeroFieldsOmitZero(dst []byte, p unsafe.Pointer, o simdjson.Options) []byte {
+	v := (*ZeroFields)(p)
+	dst = append(dst, '{')
+	start := len(dst)
+	if !(v.Numbers == nil) {
+		if len(dst) > start {
+			dst = append(dst, ',')
+		}
+		dst = append(dst, "\"numbers\":"...)
+		if v.Numbers == nil {
+			dst = append(dst, "null"...)
+		} else {
+			dst = append(dst, '[')
+			for i := range v.Numbers {
+				if i > 0 {
+					dst = append(dst, ',')
+				}
+				dst = simdjson.AppendInt(dst, int64(v.Numbers[i]))
+			}
+			dst = append(dst, ']')
+		}
+	}
+	if !(reflect.ValueOf(&v.Nested).Elem().IsZero()) {
+		if len(dst) > start {
+			dst = append(dst, ',')
+		}
+		dst = append(dst, "\"nested\":"...)
+		dst = encodeZeroNested(dst, unsafe.Pointer(&v.Nested), o)
+	}
+	if !(v.Value.IsZero()) {
+		if len(dst) > start {
+			dst = append(dst, ',')
+		}
+		dst = append(dst, "\"value\":"...)
+		dst = encodeZeroValue(dst, unsafe.Pointer(&v.Value), o)
+	}
+	if !(v.Address.IsZero()) {
+		if len(dst) > start {
+			dst = append(dst, ',')
+		}
+		dst = append(dst, "\"address\":"...)
+		dst = encodeZeroPointer(dst, unsafe.Pointer(&v.Address), o)
+	}
+	if !(v.Pointer == nil || v.Pointer.IsZero()) {
+		if len(dst) > start {
+			dst = append(dst, ',')
+		}
+		dst = append(dst, "\"pointer\":"...)
+		if v.Pointer == nil {
+			dst = append(dst, "null"...)
+		} else {
+			dst = encodeZeroPointer(dst, unsafe.Pointer(v.Pointer), o)
+		}
+	}
+	if !(v.Values == nil) {
+		if len(dst) > start {
+			dst = append(dst, ',')
+		}
+		dst = append(dst, "\"values\":"...)
+		if v.Values == nil {
+			dst = append(dst, "null"...)
+		} else {
+			dst = append(dst, '[')
+			for i := range v.Values {
+				if i > 0 {
+					dst = append(dst, ',')
+				}
+				dst = encodeZeroValue(dst, unsafe.Pointer(&v.Values[i]), o)
+			}
+			dst = append(dst, ']')
+		}
+	}
+	if !(v.Number.IsZero()) {
+		if len(dst) > start {
+			dst = append(dst, ',')
+		}
+		dst = append(dst, "\"number\":"...)
+		dst = simdjson.AppendInt(dst, int64(v.Number))
+	}
+	if !(reflect.ValueOf(&v.Wrong).Elem().IsZero()) {
+		if len(dst) > start {
+			dst = append(dst, ',')
+		}
+		dst = append(dst, "\"wrong\":"...)
+		dst = encodeWrongZeroSignature(dst, unsafe.Pointer(&v.Wrong), o)
+	}
+	return append(dst, '}')
+}
+
+func encodeFloatPair(dst []byte, p unsafe.Pointer, o simdjson.Options) []byte {
+	if o.OmitZeroStructFields {
+		return encodeFloatPairOmitZero(dst, p, o)
+	}
+	v := (*FloatPair)(p)
+	_ = v
+	dst = append(dst, "{\"f64\":"...)
+	dst = simdjson.AppendFloat(dst, v.F64, 64)
+	dst = append(dst, ",\"f32\":"...)
+	dst = simdjson.AppendFloat(dst, float64(v.F32), 32)
+	return append(dst, '}')
+}
+
+func encodeFloatPairOmitZero(dst []byte, p unsafe.Pointer, o simdjson.Options) []byte {
+	v := (*FloatPair)(p)
+	dst = append(dst, '{')
+	start := len(dst)
+	if !(v.F64 == 0) {
+		if len(dst) > start {
+			dst = append(dst, ',')
+		}
+		dst = append(dst, "\"f64\":"...)
+		dst = simdjson.AppendFloat(dst, v.F64, 64)
+	}
+	if !(v.F32 == 0) {
+		if len(dst) > start {
+			dst = append(dst, ',')
+		}
+		dst = append(dst, "\"f32\":"...)
+		dst = simdjson.AppendFloat(dst, float64(v.F32), 32)
+	}
+	return append(dst, '}')
+}
+
+func encodeFloatFields(dst []byte, p unsafe.Pointer, o simdjson.Options) []byte {
+	if o.OmitZeroStructFields {
+		return encodeFloatFieldsOmitZero(dst, p, o)
+	}
+	v := (*FloatFields)(p)
+	_ = v
+	dst = append(dst, "{\"leading\":"...)
+	dst = simdjson.AppendString(dst, v.Leading, o)
+	dst = append(dst, ",\"f64\":"...)
+	dst = simdjson.AppendFloat(dst, v.F64, 64)
+	dst = append(dst, ",\"f32\":"...)
+	dst = simdjson.AppendFloat(dst, float64(v.F32), 32)
+	dst = append(dst, ",\"pointer64\":"...)
+	if v.Pointer64 == nil {
+		dst = append(dst, "null"...)
+	} else {
+		dst = simdjson.AppendFloat(dst, (*v.Pointer64), 64)
+	}
+	dst = append(dst, ",\"pointer32\":"...)
+	if v.Pointer32 == nil {
+		dst = append(dst, "null"...)
+	} else {
+		dst = simdjson.AppendFloat(dst, float64((*v.Pointer32)), 32)
+	}
+	dst = append(dst, ",\"slice64\":"...)
+	if v.Slice64 == nil {
+		dst = append(dst, "null"...)
+	} else {
+		dst = append(dst, '[')
+		for i := range v.Slice64 {
+			if i > 0 {
+				dst = append(dst, ',')
+			}
+			dst = simdjson.AppendFloat(dst, v.Slice64[i], 64)
+		}
+		dst = append(dst, ']')
+	}
+	dst = append(dst, ",\"slice32\":"...)
+	if v.Slice32 == nil {
+		dst = append(dst, "null"...)
+	} else {
+		dst = append(dst, '[')
+		for i := range v.Slice32 {
+			if i > 0 {
+				dst = append(dst, ',')
+			}
+			dst = simdjson.AppendFloat(dst, float64(v.Slice32[i]), 32)
+		}
+		dst = append(dst, ']')
+	}
+	dst = append(dst, ",\"nested\":"...)
+	dst = encodeFloatPair(dst, unsafe.Pointer(&v.Nested), o)
+	dst = append(dst, ",\"pairs\":"...)
+	if v.Pairs == nil {
+		dst = append(dst, "null"...)
+	} else {
+		dst = append(dst, '[')
+		for i := range v.Pairs {
+			if i > 0 {
+				dst = append(dst, ',')
+			}
+			dst = encodeFloatPair(dst, unsafe.Pointer(&v.Pairs[i]), o)
+		}
+		dst = append(dst, ']')
+	}
+	return append(dst, '}')
+}
+
+func encodeFloatFieldsOmitZero(dst []byte, p unsafe.Pointer, o simdjson.Options) []byte {
+	v := (*FloatFields)(p)
+	dst = append(dst, '{')
+	start := len(dst)
+	if !(v.Leading == "") {
+		if len(dst) > start {
+			dst = append(dst, ',')
+		}
+		dst = append(dst, "\"leading\":"...)
+		dst = simdjson.AppendString(dst, v.Leading, o)
+	}
+	if !(v.F64 == 0) {
+		if len(dst) > start {
+			dst = append(dst, ',')
+		}
+		dst = append(dst, "\"f64\":"...)
+		dst = simdjson.AppendFloat(dst, v.F64, 64)
+	}
+	if !(v.F32 == 0) {
+		if len(dst) > start {
+			dst = append(dst, ',')
+		}
+		dst = append(dst, "\"f32\":"...)
+		dst = simdjson.AppendFloat(dst, float64(v.F32), 32)
+	}
+	if !(v.Pointer64 == nil) {
+		if len(dst) > start {
+			dst = append(dst, ',')
+		}
+		dst = append(dst, "\"pointer64\":"...)
+		if v.Pointer64 == nil {
+			dst = append(dst, "null"...)
+		} else {
+			dst = simdjson.AppendFloat(dst, (*v.Pointer64), 64)
+		}
+	}
+	if !(v.Pointer32 == nil) {
+		if len(dst) > start {
+			dst = append(dst, ',')
+		}
+		dst = append(dst, "\"pointer32\":"...)
+		if v.Pointer32 == nil {
+			dst = append(dst, "null"...)
+		} else {
+			dst = simdjson.AppendFloat(dst, float64((*v.Pointer32)), 32)
+		}
+	}
+	if !(v.Slice64 == nil) {
+		if len(dst) > start {
+			dst = append(dst, ',')
+		}
+		dst = append(dst, "\"slice64\":"...)
+		if v.Slice64 == nil {
+			dst = append(dst, "null"...)
+		} else {
+			dst = append(dst, '[')
+			for i := range v.Slice64 {
+				if i > 0 {
+					dst = append(dst, ',')
+				}
+				dst = simdjson.AppendFloat(dst, v.Slice64[i], 64)
+			}
+			dst = append(dst, ']')
+		}
+	}
+	if !(v.Slice32 == nil) {
+		if len(dst) > start {
+			dst = append(dst, ',')
+		}
+		dst = append(dst, "\"slice32\":"...)
+		if v.Slice32 == nil {
+			dst = append(dst, "null"...)
+		} else {
+			dst = append(dst, '[')
+			for i := range v.Slice32 {
+				if i > 0 {
+					dst = append(dst, ',')
+				}
+				dst = simdjson.AppendFloat(dst, float64(v.Slice32[i]), 32)
+			}
+			dst = append(dst, ']')
+		}
+	}
+	if !(reflect.ValueOf(&v.Nested).Elem().IsZero()) {
+		if len(dst) > start {
+			dst = append(dst, ',')
+		}
+		dst = append(dst, "\"nested\":"...)
+		dst = encodeFloatPair(dst, unsafe.Pointer(&v.Nested), o)
+	}
+	if !(v.Pairs == nil) {
+		if len(dst) > start {
+			dst = append(dst, ',')
+		}
+		dst = append(dst, "\"pairs\":"...)
+		if v.Pairs == nil {
+			dst = append(dst, "null"...)
+		} else {
+			dst = append(dst, '[')
+			for i := range v.Pairs {
+				if i > 0 {
+					dst = append(dst, ',')
+				}
+				dst = encodeFloatPair(dst, unsafe.Pointer(&v.Pairs[i]), o)
+			}
+			dst = append(dst, ']')
+		}
 	}
 	return append(dst, '}')
 }

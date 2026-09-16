@@ -10,12 +10,10 @@ import (
 // Stage one: classify the document with vector compares, and answer everything
 // that follows with bit arithmetic.
 //
-// This is the idea simdjson is built on. A conventional parser reads a byte,
-// branches on what it is, reads the next — a dependent branch per byte, and the
-// branch is unpredictable because JSON is not predictable. Stage one has no
-// per-byte branch at all: three vector passes produce a bitmask each, and the
-// questions after them are shifts, adds and and-nots over sixty-four bytes at a
-// time.
+// The whole builder uses simd.JSONMasks to classify the requested character
+// classes in one pass. Windowed and parallel builders use separate mask calls.
+// The resulting bitmasks support escape and string-boundary arithmetic over
+// sixty-four input bytes at a time.
 //
 // What it emits is deliberately small: the position of every bracket outside a
 // string, and each bracket paired with its partner. Not every structural
@@ -71,6 +69,11 @@ const wsSet = " \t\n\r"
 // If stage two ever needs to step token by token, this is where that starts —
 // and see docs/wrong.md for why indexing every token start was worse.
 const structSet = "{}[]"
+
+type stage1Scratch struct {
+	carr [3]uint64
+	res  [3]int64
+}
 
 // index holds the positions of everything stage two needs.
 type index struct {
@@ -200,24 +203,38 @@ type index struct {
 	safeEnd   int
 	partErr   error
 	partErrAt int
+
+	// stage1Scratch groups JSONStage1's two in/out arrays. Its indirect
+	// dispatch makes local arrays escape, including in purego builds. The
+	// first whole validating build allocates this storage; later builds reuse
+	// it. Scan, partial and windowed builds do not need it.
+	// Only buildIndexWhole mutates it, before parallel walkers receive index
+	// header copies; those walkers never rebuild the index.
+	//
+	// Last field on purpose: every field above keeps the offset it had before
+	// this storage existed. An earlier placement before inStr moved every
+	// following field by eight bytes, which cost empty-containers/Scan 9.6%
+	// with byte-identical hot-loop code -- the index is one allocation and
+	// its fields are the loop's data.
+	stage1Scratch *stage1Scratch
 }
 
-// buildIndex scans data and returns the bracket positions outside strings,
+// buildIndex scans data and returns the bracket positions outside strings.
 //
-// Three vector passes and one word-at-a-time pass. The vector passes are
-// simd.MaskBits, which is a compare and a predicate store; the word pass is the
-// escape and string arithmetic plus the extraction of the surviving positions.
+// The whole builder uses simd.JSONMasks for the requested masks; windowed and
+// parallel builders use the simd.MaskBits family of functions separately.
+// The whole, non-partial validating path uses simd.JSONStage1 for escape and
+// string-boundary arithmetic; other paths use Go word walks before extracting
+// bracket positions.
 //
 // Only the brackets are indexed — see structSet for why the colons and commas
 // are not, and docs/wrong.md for why indexing every *token* start, which is
 // what C++ simdjson's pseudo-structural characters are, is slower here.
-// buildIndex indexes data, choosing its strategy by size.
 //
-// The two paths differ only in whether the masks are built for the whole
-// document or a window at a time, and the choice is made on one number: whether
-// the masks will stay in cache. Below the limit the whole-document path is
-// faster because it has no window bookkeeping; above it, it falls off a cliff
-// and the windowed path stays flat. See wholeDocMax.
+// buildIndexMode selects whole, windowed, or parallel construction by input
+// size and split eligibility. A declined parallel split uses a serial builder.
+// See wholeDocMax and parallelMinBytes.
+//
 // masksOnly is the third thing buildIndex can be asked for, alongside indexing
 // and validating.
 //
@@ -497,8 +514,15 @@ func buildIndexWhole(data []byte, ix *index, validate, noBrackets, partial bool)
 			ix.stage1 = make([]uint64, 3*nw)
 		}
 		s1 := ix.stage1[:3*nw]
-		var carr [3]uint64
-		res := [3]int64{0, 0, -1}
+		scratch := ix.stage1Scratch
+		if scratch == nil {
+			scratch = new(stage1Scratch)
+			ix.stage1Scratch = scratch
+		}
+		carr := &scratch.carr
+		res := &scratch.res
+		*carr = [3]uint64{}
+		*res = [3]int64{0, 0, -1}
 		simd.JSONStage1(s1, ix.masks[:5*nw*8], nw, carr[:], res[:])
 		ix.inStr = s1[0:nw:nw]
 		ix.wsw = s1[nw : 2*nw : 2*nw]

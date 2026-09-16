@@ -52,14 +52,11 @@ func (e *encodeState) encodeAny(v any) (bool, error) {
 	case int64:
 		e.buf = appendInt(e.buf, x)
 	case json.Number:
-		// A json.Number is its own digits, already valid, and writing it any
-		// other way would change them.
-		if x == "" {
-			e.buf = append(e.buf, '0')
-		} else {
-			e.buf = append(e.buf, x...)
-		}
+		return true, e.writeNumberLiteral(string(x))
 	case []any:
+		if registeredAny.Load() {
+			return false, nil
+		}
 		if x == nil {
 			e.buf = append(e.buf, "null"...)
 			return true, nil
@@ -85,6 +82,9 @@ func (e *encodeState) encodeAny(v any) (bool, error) {
 		e.ptrLevel--
 		return true, err
 	case map[string]any:
+		if registeredAny.Load() {
+			return false, nil
+		}
 		return true, e.encodeStringMap(x)
 	default:
 		return false, nil
@@ -139,6 +139,10 @@ func (e *encodeState) encodeAnyOrFall(v any) error {
 // back. No reflect, so no boxing: the keys are strings and the values are
 // interfaces already.
 func (e *encodeState) encodeStringMap(m map[string]any) error {
+	if m == nil {
+		e.buf = append(e.buf, "null"...)
+		return nil
+	}
 	if e.ptrLevel++; e.ptrLevel > startDetectingCyclesAfter {
 		mp := reflect.ValueOf(m).UnsafePointer()
 		if err := e.enterCycle(mp, stringMapType); err != nil {

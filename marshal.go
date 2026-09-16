@@ -178,6 +178,7 @@ func (e *encodeState) addressable(rv reflect.Value) unsafe.Pointer {
 var encoderPool = sync.Pool{New: func() any { return &encodeState{buf: make([]byte, 0, 512)} }}
 
 func (e *encodeState) marshal(v any) error {
+	freezeRegistry()
 	if v == nil {
 		e.buf = append(e.buf, "null"...)
 		return nil
@@ -297,10 +298,9 @@ var (
 )
 
 func compileEncoder(t reflect.Type, addr bool) encodeFn {
-	// Every compile is recorded, because this is the only place a registration
-	// is read: once an encoder exists, a registration made later cannot reach
-	// it, and RegisterEncoder panics rather than reaching some positions and
-	// not others. One store per type, never per value.
+	// Compilation freezes registrations too, so direct encoder lookups have
+	// the same boundary as marshal. Once an encoder exists, a registration
+	// made later cannot reach it. One store per type, never per element.
 	//
 	// The record and the read are ONE operation under registryMu, so a
 	// registration cannot land between them and be both stored and refused --
@@ -789,7 +789,23 @@ func encodeFloatFn(t reflect.Type) encodeFn {
 // Not simply AppendFloat with 'g': the standard library uses 'f' unless the
 // exponent is extreme, and then rewrites e+07 as e+7. Byte-identical output is
 // the whole point of a drop-in encoder, so the shape is copied exactly.
+// unsupportedNonfinite is encoding/json's rejection of a float with no JSON
+// representation. The compiled float leaves check before appending and return
+// it; generated and registered encoders reach the same decision through
+// AppendFloat's panic, which their adapter converts to this error.
+func unsupportedNonfinite(f float64, bits int) error {
+	return &json.UnsupportedValueError{Str: strconv.FormatFloat(f, 'g', -1, bits)}
+}
+
 func appendFloat(b []byte, f float64, bits int) []byte {
+	// NaN and infinities have no JSON representation. Generated and registered
+	// encoders reach this guard through the thin AppendFloat wrapper; their
+	// adapter turns the panic into encoding/json's UnsupportedValueError.
+	// Internal callers check first and return that error themselves, so here
+	// it is a last-resort net.
+	if math.Float64bits(f)&0x7ff0000000000000 == 0x7ff0000000000000 {
+		panic(appendFloatFailure{f, bits})
+	}
 	// A float that is a whole number prints as that whole number, and printing
 	// an integer is far cheaper than the shortest-representation search a float
 	// needs. `f` is the format this always uses below 1e21, and `f` with a
@@ -1027,7 +1043,11 @@ func compileLeafSliceEncoder(leaf encLeaf, esize uintptr) encodeFn {
 					e.buf = append(e.buf, "false"...)
 				}
 			case leafFloat64:
-				e.buf = appendFloat(e.buf, *(*float64)(ep), 64)
+				v := *(*float64)(ep)
+				if math.IsInf(v, 0) || math.IsNaN(v) {
+					return unsupportedNonfinite(v, 64)
+				}
+				e.buf = appendFloat(e.buf, v, 64)
 			}
 		}
 		e.buf = append(e.buf, ']')
@@ -1509,7 +1529,11 @@ func encodeGeneralField(e *encodeState, f *encField, t reflect.Type, p unsafe.Po
 			e.buf = append(e.buf, "false"...)
 		}
 	case leafFloat64:
-		e.buf = appendFloat(e.buf, *(*float64)(fp), 64)
+		v := *(*float64)(fp)
+		if math.IsInf(v, 0) || math.IsNaN(v) {
+			return rv, first, unsupportedNonfinite(v, 64)
+		}
+		e.buf = appendFloat(e.buf, v, 64)
 	default:
 		return rv, first, f.fn(e, fp, frv)
 	}
@@ -1726,7 +1750,11 @@ func compileStructEncoder(t reflect.Type, addr bool) encodeFn {
 						b = append(b, "false"...)
 					}
 				default: // leafFloat64
-					b = appendFloat(b, *(*float64)(fp), 64)
+					v := *(*float64)(fp)
+					if math.IsInf(v, 0) || math.IsNaN(v) {
+						return unsupportedNonfinite(v, 64)
+					}
+					b = appendFloat(b, v, 64)
 				}
 				continue
 			}
@@ -1768,7 +1796,11 @@ func compileStructEncoder(t reflect.Type, addr bool) encodeFn {
 						b = append(b, "false"...)
 					}
 				default: // leafFloat64
-					b = appendFloat(b, *(*float64)(fp), 64)
+					v := *(*float64)(fp)
+					if math.IsInf(v, 0) || math.IsNaN(v) {
+						return unsupportedNonfinite(v, 64)
+					}
+					b = appendFloat(b, v, 64)
 				}
 				continue
 			}
@@ -1835,7 +1867,11 @@ func compileStructEncoder(t reflect.Type, addr bool) encodeFn {
 				b = append(b, "false"...)
 			}
 		default: // leafFloat64
-			b = appendFloat(b, *(*float64)(fp), 64)
+			v := *(*float64)(fp)
+			if math.IsInf(v, 0) || math.IsNaN(v) {
+				return unsupportedNonfinite(v, 64)
+			}
+			b = appendFloat(b, v, 64)
 		}
 		for i := 1; i < len(fast); i++ {
 			ff := &fast[i]
@@ -1859,7 +1895,11 @@ func compileStructEncoder(t reflect.Type, addr bool) encodeFn {
 					b = append(b, "false"...)
 				}
 			default: // leafFloat64
-				b = appendFloat(b, *(*float64)(fp), 64)
+				v := *(*float64)(fp)
+				if math.IsInf(v, 0) || math.IsNaN(v) {
+					return unsupportedNonfinite(v, 64)
+				}
+				b = appendFloat(b, v, 64)
 			}
 		}
 		e.buf = append(b, '}')

@@ -58,13 +58,12 @@ func GetMany(data []byte, paths ...[]string) []Value {
 // Skip returns the extent of the first JSON value in data: the offset of its
 // first byte and the offset one past its last.
 //
-// Validate and locate in one call, which sonic exposes as decoder.Skip. It is
-// the operation behind "give me this value's bytes without decoding it" — a
-// router picking one field out of a body, a proxy forwarding a subtree, a test
-// comparing raw JSON.
+// It uses [Scan] to locate the root without validating the complete JSON
+// grammar. Use [Parse] when validation is required.
 //
-// ok is false if data holds no complete valid value. Trailing bytes after the
-// first value are not an error and not included: `{} garbage` gives 0, 2, true.
+// ok is false if Scan rejects the input or returns an Invalid root. Trailing
+// bytes are excluded from the extent, but malformed trailing structure can
+// still make Scan fail. For example, `{} garbage` gives 0, 2, true.
 func Skip(data []byte) (start, end int, ok bool) {
 	d, err := Scan(data)
 	if err != nil {

@@ -23,13 +23,13 @@ wrote it had inserted eleven lines into README.md in the same commit and did
 not re-read its own note. A note telling the reader that line numbers go stale,
 itself stale, is worse than no note.
 
-- README.md:608 — "The figures and the tables above come from the same snapshot"
-- README.md:622 — "`parse-ratio.svg` draws three series that have no bar"
-- README.md:660 — "![Parse — time relative to this library](docs/figures/parse-ratio.svg)"
-- README.md:662 — "![Validate — time relative to this library](docs/figures/validate-ratio.svg)"
-- README.md:664 — "The `goccy` series in both validate charts is a DECODE"
-- README.md:677 — "![Marshal — time relative to this library](docs/figures/marshal-ratio.svg)"
-- README.md:685 — "![Validate — throughput](docs/figures/validate-throughput.svg)"
+- README.md:610 — "The figures and the tables above come from the same snapshot"
+- README.md:624 — "`parse-ratio.svg` draws three series that have no bar"
+- README.md:662 — "![Parse — time relative to this library](docs/figures/parse-ratio.svg)"
+- README.md:664 — "![Validate — time relative to this library](docs/figures/validate-ratio.svg)"
+- README.md:666 — "The `goccy` series in both validate charts is a DECODE"
+- README.md:679 — "![Marshal — time relative to this library](docs/figures/marshal-ratio.svg)"
+- README.md:687 — "![Validate — throughput](docs/figures/validate-throughput.svg)"
 
 No README line number anywhere else in the tree is kept current, and the
 previous note said one was: `grep -rn 'README.md:[0-9]' --include='*.go' .`
@@ -9460,3 +9460,84 @@ the one that is genuinely its own.
     changes README.md's line count.
     `TestTheWrongMdPreambleFindsTheFigureBlock` names each stale one.
 13. Update `docs/roadmap.md`'s derived-counts block.
+
+## 2026-09-14: blocked kernel workers are not an I/O attribution
+
+The first monitored scratch-layout comparison was canceled with no accepted
+groups. Fourteen benchmark processes produced valid output, but every sample
+was marked contaminated solely because an `events_unbound` kernel worker was
+in state D. The first sample's measured external CPU peak was 0.274 core;
+system I/O pressure averages were zero. No timing result from this session
+supports a performance claim.
+
+Linux defines D as an uninterruptible wait, not evidence that a particular
+process is performing disk I/O ([kernel /proc documentation](https://docs.kernel.org/filesystems/proc.html)).
+The process-state rule conflated those observations. Kernel task observations
+must remain available, while an I/O-contamination decision needs stall evidence
+and explicit attribution limits. The interrupted session is preserved at
+`.bench/sessions/scratch-focus-20260914` in the release checkout. A corrected
+monitor requires fresh measurements; none of these samples are rehabilitated.
+
+## 2026-09-14: the default huge-test cap is not a peak-memory measurement
+
+`TestBracketStackOverflow` exceeded the 24 GiB virtual-memory cap with
+GOMAXPROCS=32. The runtime reported 20,546,715,648 bytes in use while requesting
+another 3,502,243,840-byte block in `enumerateTopContainers`. That allocation
+failure does not measure peak resident memory or establish a parser defect.
+
+The identical test binary passed all three whole-document boundary checks with
+`ulimit -v 67108864` and `GOMEMLIMIT=48GiB`, within this host's available memory.
+The reference commands now explain the explicit override. Defaults remain a
+conservative process cap, not a claim that every input shape fits it. Logs are
+preserved under `.bench/gates/huge-boundary*`; the intervening missing-`time`
+launcher error ran no tests. Parser code was unchanged between these runs.
+
+## 2026-09-14: a short exit interval is not a full CPU sample
+
+The encoder comparison at `.bench/sessions/encoder-final-20260914T2328`
+accepted no groups. The monitor took a final CPU reading immediately after
+each child exited, even when its preceding reading was only a few milliseconds
+old. Those intervals did not match the configured 250 ms observation window.
+
+In group 0, attempt 1, job 10, the final interval was 34.452643 ms. Four
+10 ms CPU ticks across Chromium, a network kernel thread, and the desktop shell
+became 1.161 cores when divided by that short interval. The whole-process
+external CPU estimate was 0.241 core. Tick granularity and short bursts made
+this peak unsuitable for the intended full-window check. A synthetic test
+retains this exact shape: 40 ms of CPU over a complete 250 ms window is
+0.16 core. This does not establish that the original host was otherwise idle.
+
+Other exclusions had independent evidence. Attempt 2, job 12 recorded two
+`omarchy-agent-u` processes consuming about two cores through consecutive
+observations. Attempt 3, job 2 observed a blocked Chromium thread and an I/O
+pressure increase. Correcting the exit interval does not clear those findings.
+All samples from this interrupted session remain excluded. Fresh measurements
+must use a monitor that preserves the child's actual exit time, checks for
+surviving children immediately, and completes its CPU observation window
+without adding that extension to the benchmark's operation timer.
+
+## 2026-09-15: the per-process quiet-start gate stopped an idle-host comparison
+
+The corrected monitor's encoder session at
+`.bench/sessions/encoder-restart-20260915T0002` completed 42 benchmark
+processes and accepted one of seven comparison groups. The first attempt of
+the ordinary-encoder control was discarded for a measured external CPU peak;
+its second attempt supplied eight clean samples per source version. The
+minimum times were 51,701 ns before the float-error correction and 51,861 ns
+for the candidate, a 0.31% difference within the 8.3% timing floor.
+
+The next group stopped progressing between its tenth and eleventh samples.
+Its 20-minute quiet-start wait expired with load 1.11. A host observation
+during that wait showed 99.3% CPU idle and one blocked kernel worker. This
+illustrates the distinction between CPU use and Linux load; it does not
+identify the kernel worker's underlying cause. No heavy application was
+identified for termination. The remaining session was canceled after the
+bounded wait failed, and the paused services were restored.
+
+The controller currently applies load below 1 before every individual
+process. The user was asked whether a complete comparison should instead
+be the quiet-start unit, with background monitoring throughout. That
+clarification remains pending; this session's policy and evidence are
+unchanged. The accepted control is not a certification of the unfinished
+encoder, parser, peer-comparison, or release work. The validated partial
+report is `.bench/reports/encoder-restart-final.json`.

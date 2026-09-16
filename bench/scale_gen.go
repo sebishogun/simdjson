@@ -28,11 +28,14 @@ var scaleSizes = []int{1 << 20, 8 << 20, 16 << 20, 32 << 20, 64 << 20, 512 << 20
 
 func scaleDir(tb testing.TB) string {
 	tb.Helper()
-	base, err := os.UserCacheDir()
-	if err != nil {
-		tb.Fatalf("user cache dir: %v", err)
+	dir := os.Getenv("SIMDJSON_BENCH_SCALE_DIR")
+	if dir == "" {
+		base, err := os.UserCacheDir()
+		if err != nil {
+			tb.Fatalf("user cache dir: %v", err)
+		}
+		dir = filepath.Join(base, "simdjson-bench")
 	}
-	dir := filepath.Join(base, "simdjson-bench")
 	if err := os.MkdirAll(dir, 0o755); err != nil {
 		tb.Fatalf("mkdir %s: %v", dir, err)
 	}
@@ -42,10 +45,18 @@ func scaleDir(tb testing.TB) string {
 // scaleDoc returns a document of about sz bytes: twitter.json's statuses array,
 // repeated. Same shape at every size, so the sweep varies one thing.
 func scaleDoc(tb testing.TB, sz int) []byte {
+	return scaleDocMode(tb, sz, false)
+}
+
+// Preparation regenerates fixtures from the vendored corpus, then pins their
+// contents in the session plan. Timed processes only load those prepared files.
+func scaleDocMode(tb testing.TB, sz int, regenerate bool) []byte {
 	tb.Helper()
 	path := filepath.Join(scaleDir(tb), fmt.Sprintf("arr_%d.json", sz))
-	if data, err := os.ReadFile(path); err == nil && len(data) >= sz {
-		return data
+	if !regenerate {
+		if data, err := os.ReadFile(path); err == nil && len(data) >= sz {
+			return data
+		}
 	}
 
 	var src struct {
@@ -71,11 +82,19 @@ func scaleDoc(tb testing.TB, sz int) []byte {
 
 	// Written through a temporary so a killed run does not leave a truncated
 	// file that the next one reads as valid.
-	tmp := path + ".tmp"
-	if err := os.WriteFile(tmp, b.Bytes(), 0o644); err != nil {
-		tb.Fatalf("write %s: %v", tmp, err)
+	tmp, err := os.CreateTemp(filepath.Dir(path), ".scale-*.json")
+	if err != nil {
+		tb.Fatal(err)
 	}
-	if err := os.Rename(tmp, path); err != nil {
+	defer os.Remove(tmp.Name())
+	if _, err := tmp.Write(b.Bytes()); err != nil {
+		tmp.Close()
+		tb.Fatalf("write %s: %v", tmp.Name(), err)
+	}
+	if err := tmp.Close(); err != nil {
+		tb.Fatal(err)
+	}
+	if err := os.Rename(tmp.Name(), path); err != nil {
 		tb.Fatalf("rename %s: %v", path, err)
 	}
 	return b.Bytes()

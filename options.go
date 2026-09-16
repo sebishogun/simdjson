@@ -47,8 +47,8 @@ type Options struct {
 	//
 	// It follows `omitzero` and not `omitempty`: an empty slice and an empty
 	// map are their zero value only when nil, and a type with its own IsZero
-	// method is asked. A field with an explicit tag keeps whatever the tag
-	// said.
+	// method is asked. This zero-value check applies in addition to explicit
+	// omitempty or omitzero checks on a field.
 	OmitZeroStructFields bool
 }
 

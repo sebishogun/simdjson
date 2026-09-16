@@ -17,7 +17,7 @@ through a patch cycle, and take the workload-backed decisions that gate the
 v1.0 path - with every step evidence-gated and recorded in this ledger.
 
 **Architecture:** the dirty working tree is the current state, not a starting
-point to be rebuilt. The ledger below (JSON-V1-01..08) records the work in
+point to be rebuilt. The ledger below (JSON-V1-01..09) records the work in
 dependency order; every task is executable from the dirty-tree state as-is
 (JSON-V1-02), so no task's precondition is "a clean checkout". Measurement
 work (JSON-V1-03, JSON-V1-05) runs under the quiet-host protocol recorded in
@@ -148,14 +148,15 @@ Rule for every task below: a figure is quoted only after it is read in the
 source with its provenance, or produced by a JSON-V1-03/05 run. No number in
 this plan is a performance claim.
 
-## 5. Ledger: JSON-V1-01..08
+## 5. Ledger: JSON-V1-01..09
 
-Columns are `ID | state | work | evidence | exit`. All rows are `open`
-(recorded, not staged). The seven-state vocabulary and transition rules are
-the family design record's Section 5.2: a transition is an edit to the
-status column here, plus the changelog or `docs/wrong.md` for
-`shipped`/`rejected`; `rejected` is terminal without a documented reopen
-condition. Historical task text and IDs are never edited for status.
+Columns are `ID | state | work | evidence | exit`. JSON-V1-01..08 are `open`
+(recorded, not staged). JSON-V1-09 was staged by explicit user approval on
+2026-08-26. The seven-state vocabulary and transition rules are the family
+design record's Section 5.2: a transition is an edit to the status column here,
+plus the changelog or `docs/wrong.md` for `shipped`/`rejected`; `rejected` is
+terminal without a documented reopen condition. Historical task text and IDs
+are never edited for status.
 
 | ID | state | work | evidence | exit |
 |---|---|---|---|---|
@@ -167,6 +168,7 @@ condition. Historical task text and IDs are never edited for status.
 | JSON-V1-06 | `open` | v0.8: the tag and changelog entry. This row stops at the evidence checkpoint and proceeds only when the user separately requests the operation - inclusion here is not permission to tag | tag and changelog | v0.8 released |
 | JSON-V1-07 | `open` | Compatibility freeze and patch-cycle evidence: after v0.8 the compatibility surface is frozen and holds through at least one patch cycle (regression suite green across a patch release) before the v1.0 path proceeds | the patch-cycle run | freeze proven |
 | JSON-V1-08 | `open` | Workload-backed ecosystem-gap decision: compare the supported boundary against the named Go, C++, and Rust peers on concrete corpora and operations (Section 7); classify each material gap as a v1 blocker, post-v1 work, or rejected with evidence; the roadmap records the decisions, not feature counts; implementation requires its own approved task | the decision record | decisions recorded |
+| JSON-V1-09 | `in-progress` | Evidence-first representative-bottleneck optimization: from the preserved v0.8 candidate, use the Section 7 workload matrix and a current source-identified baseline to select one material bottleneck, disassemble and profile it, then evaluate one minimal implementation hypothesis at a time without changing the public or compatibility contract | the approved design, a path-exercising benchmark and behavior gate, before/after disassembly, raw interleaved A/B samples with provenance, allocation results, applicable counters, full gates, and a `docs/wrong.md` record for every measured rejection | one representative bottleneck has either a green measured improvement committed locally or a rejection record with the experimental code removed; no push, tag, release, or blanket fastest claim |
 
 ## 6. The JSON-V1-04 delta record: what the candidate changes
 
@@ -333,3 +335,227 @@ This section records the protocol. Wave 0 performs no measurements.
   implementation work names its task ID in its first message.
 - **No invented numbers.** A figure is quoted only with its source and
   provenance (Section 4).
+
+## 2026-09-14 execution checkpoint
+
+JSON-V1-09 is in progress in the isolated branch
+`release/v080-no-regressions-20260914`, based on preservation commit
+`14dc088e8506f3c7342b99ae3dab3b01b6c54d8c`. The original checkout and
+its tracked and untracked changes are preserved. Evidence is retained under
+`/var/tmp/simdjson-release-evidence-r_c7lmrr`; a recovery copy is saved under
+`/home/sebishogun/Work/Development/simdjson-release-recovery-2026-09-14`.
+
+The user has requested completion of the candidate, current scientific
+documentation, comparison with the original C++ simdjson, and a new release.
+The user also requires the full benchmarks and a report before any commit or
+release, with no confirmed regressions accepted. That checkpoint remains open.
+The earlier design's local-only release restriction does not override this
+new authorization; release still requires the complete evidence and review.
+
+The current experiment reuses stage-one carry/result scratch through a lazily
+allocated parser-owned object. Disassembly confirms the allocation sites;
+focused behavior/race checks and the standard verification target pass.
+Performance acceptance is pending. Measurement-tool fixes preserve raw samples
+and reject incomplete, skipped, or malformed results. The C++ comparison
+prerequisite adds matched operations and records the latest verified upstream
+version, v4.6.11. These are evidence prerequisites for this experiment and the
+release work, not claims that an optimization or release has shipped.
+
+The first cross-platform command is excluded from simdjson gate evidence: its
+Makefile used inherited `PWD` and mounted the SIMD repository. The target now
+uses make's `CURDIR` and disables the Go test cache. The corrected command is
+recorded separately. No performance baseline has been moved.
+
+Ruling: on 2026-09-14 the user explicitly approved requiring load below 1
+before each run and monitoring unrelated background work during the run.
+Benchmark-generated load may exceed 1. This supersedes the whole-run total-load
+condition in Section 9 and the earlier experiment design for this execution.
+Total load, benchmark process identity, and sampled background CPU activity
+remain recorded; unrelated work invalidates the affected comparison.
+
+The active checkout now resides at
+`/home/sebishogun/Work/Development/simdjson-release-v080`. Reusable Go tools
+prepare and execute the root, generated-encoder, Go-peer, C++-peer, and json/v2
+inventories through `make bench-repeat`; raw results and machine observations
+reside in `.bench/`. Earlier preparation evidence is preserved in
+`.bench/history/preparation-20260914/` as well as its original location above.
+The current verification target, cross-platform checks, 386 tests, and all
+fourteen 60-second fuzz targets have passed. These are correctness checks;
+performance acceptance and the pre-commit report remain pending.
+
+The three full-size whole-document boundary checks passed against the compiled
+candidate with a 64 GiB virtual-memory cap and a 48 GiB soft Go memory limit.
+The initial 24 GiB cap stopped the container-overflow fixture during parallel
+container enumeration. Both runs remain in `.bench/gates/huge-boundary*`;
+the larger cap changes the test environment, not parser code. A separate
+launcher attempt failed because `/usr/bin/time` is absent and ran no tests.
+
+The generated-encoder audit also found that non-finite floats reached a
+finite-only formatter. The candidate now rejects NaN and infinities through
+the registered encoder's error path, including float32 overflow after narrowing.
+Focused cases cover output rollback, buffer reuse, parallel calls, user panics,
+both nil-panic runtime modes, and `runtime.Goexit`. The final runtime passed
+`make verify`, all fourteen 60-second fuzz targets, and the arm64, s390x, and
+ppc64le cross-platform checks. Logs are retained in
+`.bench/gates/verify-final-v3.log`, `.bench/gates/fuzz-final-v2.log`, and
+`.bench/gates/cross-final-v2.log`. A finite-value control preserves the preceding
+encoder for performance comparison; its known invalid-float behavior excludes
+it from release consideration. Performance acceptance remains open.
+
+The first encoder comparison was interrupted with no accepted groups after
+the monitor's short final CPU interval proved inconsistent with its configured
+sampling window. Its raw evidence remains at
+`.bench/sessions/encoder-final-20260914T2328`; the finding is recorded in
+`docs/wrong.md`. The corrected monitor requires a new session. No rejected
+timing is promoted into the release evidence.
+
+## 2026-09-15 benchmark-workflow checkpoint
+
+The reusable Go workflow has passed its tool tests, affected race checks,
+vet, and independent reviews. It prepares and runs all five timing
+inventories, preserves original plans and raw results under `.bench/`, and
+validates saved results before reporting them. The 10 GB command uses the
+integer argument `HUGE_BYTES=10000000000` and prints successful streaming
+measurements. Its final 10 GB execution remains pending.
+
+The corrected exit monitor preserves observed CPU from disappearing processes
+and partial I/O evidence across a complete sampling interval. Review probes
+and focused normal/race checks passed; the runtime sources still match the
+passing correctness gates recorded above. The source used for this timing
+attempt is preserved in the recovery directory's
+`20260915T000145Z-source.tar.gz`, with a verified checksum.
+
+The encoder session `.bench/sessions/encoder-restart-20260915T0002`
+accepted one of seven groups before a 20-minute quiet-start wait expired.
+Its accepted ordinary-encoder control differed by 0.31%, inside the timing
+floor. The remaining session was canceled; raw outcomes and the validated
+partial report remain saved. All eight paused build services and the extra
+agent-usage timer were restored. AuroraKey remains stopped. No commits or
+release have been made, and JSON-V1-09 remains in progress. The meaning of
+the quiet-start unit is awaiting user clarification; the current rule has
+not been relaxed.
+
+## 2026-09-15 comparison-start policy
+
+The user explicitly selected a quiet check before each complete comparison,
+with unrelated CPU and I/O monitored throughout all of its samples. This
+supersedes the per-process interpretation used by the preceding session.
+Each comparison attempt, including a retry after environmental contamination,
+must start with one-minute load below 1. Its individual samples do not wait
+for load to decay again. Monitoring must also cover the gaps between samples;
+the existing background-activity thresholds remain unchanged.
+
+JSON-V1-09 remains in progress. The controller and saved-evidence validator
+are being updated to record and enforce this policy. Earlier sessions retain
+their original acceptance decisions; this approval does not retroactively
+accept incomplete or contaminated measurements. No runtime source, benchmark
+baseline, commit, or release changes as part of this policy clarification.
+
+## 2026-09-15 handover checkpoint
+
+The user requested a handover before the comparison-start implementation was
+finished. Work is stopped with all changes preserved and no benchmark, test,
+or build process left running by this session. JSON-V1-09 remains in progress;
+no commit, tag, push, release, or benchmark-baseline update has been made.
+
+The partial controller adds `tools/benchsession/comparison.go` and changes
+`engine.go`, `host.go`, `io.go`, `artifacts.go`, `main.go`, `measure.go`,
+`platform_other.go`, and `process_linux.go` in that directory. Formatting ran;
+these edits have not been compiled or tested. The reporter has not been
+adapted to the new policy, and the new regression tests are unwritten. This
+controller must not produce accepted release evidence until those steps and
+independent review pass. The saved compiled tools still implement the earlier
+per-process quiet check. The last passing runtime checks do not certify this
+unfinished tooling change.
+
+Current benchmark instructions state the user-approved comparison boundary.
+The C++ reference page now describes the matched operations and commands;
+its previous contents are preserved verbatim in
+`docs/archive/cpp-baseline-history-2026-09-15.md`. That reference rewrite has
+not received its final review or documentation checks. No new performance
+figures have been published from the incomplete sessions.
+
+The eight build services and the extra usage-update timer were restored;
+AuroraKey remains stopped. During preparation, stopping these services left
+runner children alive because their units use `KillMode=process`. Sending
+TERM to all processes in the eight exact service groups removed the leftovers.
+Chrome, Ghostty, and the coordinator were not stopped. State records are in
+`.bench/gates/comparison-start/`. The handover report and a fresh source
+recovery archive are saved under `/home/sebishogun/Work/Development/`.
+
+Post-handover continuation, 2026-09-15: the comparison-start controller and
+reporter integration are implemented, tested, and reviewed. The controller
+performs one quiet check per comparison attempt; individual jobs do not wait;
+one comparison monitor spans preparation, samples, and the gaps between them;
+unrelated CPU or I/O discards the whole attempt and a retry starts fresh. New
+tests cover quiet-once behavior, external CPU and I/O discards, retry quiet
+checks, bounded cancellation, owned process-group cleanup and CPU accounting,
+and machine-state changes. The reporter validates the comparison-level quiet
+proof, the contiguous monitor chain, job containment in the monitor span, I/O
+availability, owned-stall corroboration, window bounds, and I/O counters,
+while archived per-job-policy sessions still certify.
+
+Two independent adversarial reviews found no blockers. Confirmed findings
+were fixed: released owned processes were charged with their whole tick
+history as external CPU because priors came from a filtered table (priors now
+come from unfiltered tables with `(pid, start)` exclusion); job telemetry
+emitted owned-stall attribution without the matching corroborating task list
+(now the window-endpoint union); the reporter could refuse a whole session
+over a monitor gap in an already-discarded attempt (now a reason on the
+excluded attempt). I/O evidence presence, owned-task corroboration, window
+upper bounds, counter equality, and quiet-proof freshness are enforced; the
+evidence read cap is 256 MiB. Accepted without change: a quiet-wait expiry
+remains terminal for the group; the post-exit extension has no lower bound
+because it can legitimately be near zero; MeanBackground may subtract a small
+amount of post-End controller CPU.
+
+The rebuilt tools pass dry-run validation against all nine prepared plans
+(artifact pins and source identity hold). `docs/benchmarking.md` now
+describes the implemented per-job endpoint and comparison-window I/O
+attribution. No commit, tag, release, or baseline update has been made;
+accepted timings begin after a fresh quiet check.
+
+Later on 2026-09-15 the user authorized one methodology change: the 0.5-core
+external CPU threshold applies to the whole-comparison mean only. Per-window
+peaks are recorded and disclosed in the report, but no longer disqualify an
+attempt; sustained external CPU still discards. The measured reason is that
+this workstation's benchmark orchestration and desktop processes are fixed
+overhead present in every variant, and single 250 ms bursts were discarding
+otherwise quiet comparisons. The change is implemented in both the controller
+and the reporter, covered by new positive and corruption tests, and recorded
+in `docs/benchmarking.md`.
+
+A second user-authorized adjustment excludes the benchmark's own orchestrator
+chain from external CPU accounting: the agent process, its shell wrappers and
+the terminal that renders it, identified by walking the controller's parent
+chain to the desktop-session boundary. This is fixed overhead present
+identically in every variant; the identities are recorded in the monitor
+evidence and disclosed by the report. Editor language servers, build tools,
+browsers and every other process remain counted, and the 0.5-core mean limit
+still applies to them.
+
+First certified measurements with the completed tooling, 2026-09-15:
+- `.bench/sessions/encoder-posttooling-20260915-008`, 7/7 groups accepted,
+  8/8 samples per variant, largest accepted mean 0.018 cores (limit 0.5),
+  largest single-window peak 0.16 (disclosed, not disqualifying). Report:
+  `.bench/reports/encoder-posttooling-20260915-008.md`.
+- `.bench/sessions/encoder-perf-posttooling-20260915-001`, matching
+  instruction/cycle counters, 7/7 groups accepted. Report:
+  `.bench/reports/encoder-perf-posttooling-20260915-001.md`.
+
+The encoder comparison against the `before-nonfinite` control shows the
+nonfinite handling costs on the registered-float paths, confirmed by
+instructions and cycles (minimum of eight, interleaved):
+- `BenchmarkRegisteredFloat/batch1024`: 31,922 -> 34,141 ns/op (+7.1%),
+  7.841e9 -> 8.507e9 instructions (+8.5%), 1.623e9 -> 1.744e9 cycles (+7.4%).
+- `BenchmarkRegisteredFloat/single`: 45.8 -> 48.4 ns/op (+5.7%), instructions
+  +5.2%, cycles +5.4%.
+- The other five groups are inside the 8.3% layout noise floor on ns, and
+  `Registered/compiled` is slightly faster on this control.
+Disassembly of the registered callback shows identical 91-instruction
+callbacks in both controls; the change is `CALL appendFloat` becoming
+`CALL AppendFloat`, whose guard body made the previously inlinable wrapper a
+real frame. The control predates the whole nonfinite/registry series, so the
+per-struct delta includes more than the guard; the regression remains open
+and is to be investigated before release. No code change has been made for
+it yet.

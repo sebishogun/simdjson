@@ -48,15 +48,15 @@ package main
 //	   bench/jsonv2_test.go had no benchLibraryEntryPoints row at all.
 //	   -> TestEveryImportInBenchIsClassified.
 //
-// HARVESTED, NOT RUN. Measured: `cd bench && go test -list 'Benchmark.*' .`
-// prints 43 names and not one sub-benchmark -- 43 and not 44, because
+// HARVESTED, NOT RUN. At the initial harvest, `cd bench && go test -list
+// 'Benchmark.*' .` printed 43 names and not one sub-benchmark -- 43 and not 44, because
 // BenchmarkJSONv2Native is behind //go:build goexperiment.jsonv2 and the
 // ordinary build does not have it. The sub-names a figure is made of come from
 // `b.Run`, which exists only while the benchmark runs, and running this harness
 // means running the comparison suite: minutes, on a quiet machine, which is the
 // one thing a `make verify` must not need. So the names are read out of the
-// SOURCE with go/parser -- 44 functions and 147 call sites, in milliseconds,
-// with no build.
+// SOURCE with go/parser, in milliseconds, with no build. The current pins
+// include BenchmarkCPPPeer: 45 functions and 148 b.Run call sites.
 //
 // THE RULE, in three tiers, each reached only when the one above it names no
 // library `knownLibraries` recognises:
@@ -149,6 +149,7 @@ var benchmarkFunctionsInBench = []string{
 	"BenchmarkAccessShape",
 	"BenchmarkArrayDepth",
 	"BenchmarkArrayDepthValid",
+	"BenchmarkCPPPeer",
 	"BenchmarkColdStartUnmarshal",
 	"BenchmarkCorpus",
 	"BenchmarkDepth",
@@ -197,6 +198,7 @@ var benchmarkFunctionsInBench = []string{
 // needs a reason, because "no snapshot rows" and "drawn nowhere" look the same
 // from the mapper's side and only one of them is fine.
 var benchParentsWithNoSnapshotRows = map[string]string{
+	"BenchmarkCPPPeer": "the matched C++ peer family was added after the committed historical comparison snapshots; its parse/walk/consume/lookup rows are measured by explicit benchsession plans and are not plotted by those historical figures",
 	// ArrayDepth, ArrayDepthValid, Depth, DepthValid and Selectivity were here
 	// as "added after compare-2026-08-08". compare-2026-08-22.json measured
 	// them, so they are in snapshotFamilies now and an entry here would be a
@@ -212,6 +214,7 @@ var benchRunNameFragments = map[string][]string{
 	"BenchmarkAccessShape":            {"early/gjson", "early/jsonparser", "early/ours", "late/gjson", "late/jsonparser", "late/ours", "many/gjson", "many/jsonparser", "many/ours"},
 	"BenchmarkArrayDepth":             {"%s depth %d decoded a different document than ", "%s depth %d: %v", "d%d/%s", "depth %d: %v", "encoding/json", "goccy", "ours", "sonic", "stdlib"},
 	"BenchmarkArrayDepthValid":        {"%s called depth %d invalid", "d%d/%s", "depth %d: the fixture is not valid JSON", "goccy", "invalid", "ours", "sonic", "stdlib"},
+	"BenchmarkCPPPeer":                {"/", "/ours"},
 	"BenchmarkColdStartUnmarshal":     {"coldstart/", "goccy", "ours", "sonic", "stdlib"},
 	"BenchmarkCorpus":                 {"%s/fastjson", "%s/gjson-Valid", "%s/goccy", "%s/minio", "%s/ours-Parse", "%s/ours-Scan", "%s/sonic", "%s/stdlib"},
 	"BenchmarkDepth":                  {"%s depth %d decoded a different document than ", "%s depth %d: %v", "d%d/%s", "depth %d: %v", "encoding/json", "goccy", "ours", "sonic", "stdlib"},
@@ -256,7 +259,7 @@ var benchRunNameFragments = map[string][]string{
 // benchRunCallSites is how many `b.Run(` calls the harvest saw. A harvester
 // that quietly stops matching -- a receiver renamed off `b`, a helper moved --
 // looks exactly like a clean tree, so the count is pinned too.
-const benchRunCallSites = 147
+const benchRunCallSites = 148
 
 // namesALibrary reports whether any "/"-separated segment of any literal
 // resolves through knownLibraries, using classify's own suffix rules.
@@ -620,10 +623,15 @@ var benchExternalNonTableTypes = map[string]string{
 	"gjson.Result":         "a view of one value inside a document",
 	"io.Writer":            "the sink half of stream_test.go's encoder table",
 	"jlexer.Lexer":         "easyjson's generated lexer, over one document",
+	"json.Decoder":         "cpp_peer_test.go's independent token reference, reading one document; it is not a corpus table",
+	"json.Delim":           "one delimiter token, a rune, in the C++ peer reference",
+	"json.Number":          "one scalar number token, a string, in the C++ peer reference",
 	"json.RawMessage":      "encoding/json's deferred []byte, a DECODE TARGET field; a decode target is written by definition and is not a corpus",
 	"jsonparser.ValueType": "an enum tag handed to an ArrayEach callback",
 	"jwriter.Writer":       "easyjson's generated writer, an output buffer",
 	"msj.ParsedJson":       "minio's parsed form of one document, reused across iterations",
+	"ours.Doc":             "the C++ peer's parsed representation of one document, reused for traversal",
+	"ours.Kind":            "the scalar enum tag in the C++ peer's reference summary",
 	"ours.Options":         "this library's marshal options — bools",
 	"ours.Parser":          "this library's parser, holding the parse of one document",
 	"ours.Value":           "a view of one value inside a document",
@@ -2511,15 +2519,18 @@ var benchLibraryRoots = map[string]bool{
 // competitor becomes visible rather than silently skipped.
 var benchNonLibraryImports = map[string]string{
 	"atomic":   "sync/atomic — the benchmark sinks",
+	"binary":   "encoding/binary — little-endian word loads in the C++ peer's matching checksum",
 	"bytes":    "bytes — readers and buffers around the libraries",
 	"filepath": "path/filepath — corpus paths",
 	"flag":     "flag — the -huge switch",
 	"fmt":      "fmt — labels and error text",
 	"gzip":     "compress/gzip — the corpus files are gzipped",
 	"io":       "io — io.EOF and io.Discard in the stream rows",
+	"math":     "math — binary64 checksum bits, finite-value checks, and int64 boundary fixtures in the C++ peer",
 	"os":       "os — reading the corpus",
 	"reflect":  "reflect — coldstart_test.go builds a fresh struct type per run",
 	"runtime":  "runtime — heap watching in the huge rows",
+	"sha256":   "crypto/sha256 — input preparation records the exact fixture bytes, outside benchmark timing",
 	"simd":     "github.com/sebishogun/simd — the sibling SIMD primitives package, not a JSON library; scan_test.go and utf8_test.go measure its kernels against ours",
 	"strconv":  "strconv — building record names",
 	"strings":  "strings — building fixtures",
@@ -2561,6 +2572,7 @@ var benchNonLibraryImports = map[string]string{
 // path is what makes the next one a diff instead of an assumption.
 var benchImportPaths = map[string]string{
 	"atomic":     "sync/atomic",
+	"binary":     "encoding/binary",
 	"bytes":      "bytes",
 	"easyjson":   "github.com/mailru/easyjson",
 	"fastjson":   "github.com/valyala/fastjson",
@@ -2578,6 +2590,7 @@ var benchImportPaths = map[string]string{
 	"jsonparser": "github.com/buger/jsonparser",
 	"jsonv2":     "encoding/json/v2",
 	"jwriter":    "github.com/mailru/easyjson/jwriter",
+	"math":       "math",
 	"msj":        "github.com/minio/simdjson-go",
 	"os":         "os",
 	"ours":       "github.com/sebishogun/simdjson",
@@ -2585,6 +2598,7 @@ var benchImportPaths = map[string]string{
 	"reflect":    "reflect",
 	"runtime":    "runtime",
 	"segjson":    "github.com/segmentio/encoding/json",
+	"sha256":     "crypto/sha256",
 	"simd":       "github.com/sebishogun/simd",
 	"simdjson":   "github.com/sebishogun/simdjson",
 	"sjson":      "github.com/tidwall/sjson",
@@ -4094,7 +4108,12 @@ func TestEveryBenchRunNameFragmentIsPinned(t *testing.T) {
 // in docs/wrong.md and re-render.
 var benchCorpusTables = map[string][]string{
 	"coldstart_test.go:BenchmarkColdStartUnmarshal": {"goccy", "ours", "sonic", "stdlib"},
-	"corpus.go:corpus": {"canada", "citm", "twitter"},
+	"corpus.go:corpus":                                                   {"canada", "citm", "twitter"},
+	"cpp_peer_test.go:BenchmarkCPPPeer":                                  {"consume", "lookup", "parse", "walk"},
+	"cpp_peer_test.go:TestCPPPeerFixture":                                {"\"abcdefghijk\"", "1 2", "1.5", "1e1000", "[]", "{\"a\":", "{\"duplicate\":1,\"duplicate\":2}", "{\"s\":\"a\\u0000\\u65e5\\n\",\"a\":[null,true,false,1,-0,1.25,9007199254740993],\"obj\":{\"x\":[]}}", "{}"},
+	"cpp_peer_test.go:TestCPPPeerLookupReference":                        {"", "[]", "count_bool", "count_case_only", "count_decimal_integer", "count_exponent", "count_fraction", "count_null", "count_overflow", "count_string", "count_underflow", "duplicate_count", "duplicate_root", "empty", "escaped_count", "escaped_count_after_other", "escaped_root", "escaped_root_after_other", "inner_trailing_comma", "int64_max", "int64_min", "malformed_after_target", "malformed_before_target", "malformed_inner_after_target", "metadata_null", "missing_count", "missing_root", "negative_zero", "root_array", "root_case_only", "root_trailing_comma", "simple", "trailing_garbage", "trailing_value", "truncated", "unrelated_fields", "{\n\t\t\t\"other\":{\"search_metadata\":{\"count\":111}}, \"Search_Metadata\":null,\n\t\t\t\"escaped\\\\key\":\"\\\\\", \"search_metadata\":{\n\t\t\t\t\"COUNT\":222, \"other\":[null,true,{\"count\":333}], \"escaped\\\\key\":\"\\\\\",\n\t\t\t\t\"count\":-7, \"after\":{}, \"after\":[], \"coUnt\":444\n\t\t\t}, \"after\":[1.25,false,\"\\\\\"], \"after\":{}\n\t\t} ", "{\"Search_Metadata\":{\"count\":1}}", "{\"\\u0073earch_metadata\":{\"count\":1}}", "{\"other\":0,\"\\u0073earch_metadata\":{\"count\":1}}", "{\"other\":[1,],\"search_metadata\":{\"count\":1}}", "{\"search_metadata\":null}", "{\"search_metadata\":{\"COUNT\":1}}", "{\"search_metadata\":{\"co\\u0075nt\":1}}", "{\"search_metadata\":{\"count\":\"1\"}}", "{\"search_metadata\":{\"count\":-0}}", "{\"search_metadata\":{\"count\":-9223372036854775808}}", "{\"search_metadata\":{\"count\":-9223372036854775809}}", "{\"search_metadata\":{\"count\":1,\"count\":2}}", "{\"search_metadata\":{\"count\":1,\"other\":[1,]}}", "{\"search_metadata\":{\"count\":1,}}", "{\"search_metadata\":{\"count\":1.0}}", "{\"search_metadata\":{\"count\":1.5}}", "{\"search_metadata\":{\"count\":1e0}}", "{\"search_metadata\":{\"count\":1}", "{\"search_metadata\":{\"count\":1},\"other\":[1,]}", "{\"search_metadata\":{\"count\":1},\"search_metadata\":{\"count\":2}}", "{\"search_metadata\":{\"count\":1},}", "{\"search_metadata\":{\"count\":1}} null", "{\"search_metadata\":{\"count\":1}} x", "{\"search_metadata\":{\"count\":7}}", "{\"search_metadata\":{\"count\":9223372036854775807}}", "{\"search_metadata\":{\"count\":9223372036854775808}}", "{\"search_metadata\":{\"count\":null}}", "{\"search_metadata\":{\"count\":true}}", "{\"search_metadata\":{\"other\":0,\"co\\u0075nt\":1}}", "{\"search_metadata\":{}}", "{}"},
+	"cpp_peer_test.go:cppPeerLookupReference":                            {"count", "search_metadata"},
+	"cpp_peer_test.go:cppPeerNames":                                      {"external"},
 	"crosslib_test.go:TestThisPackageAgreesWithEncodingJSONOnAllTwelve":  {"bad UTF-8", "lone surrogate"},
 	"crosslib_test.go:crossCases":                                        {"bad UTF-8", "bad escape", "bad literal tru", "bad number 01", "bare minus", "double comma", "lone surrogate", "missing colon", "nested bad number", "raw tab in a string", "trailing comma", "trailing dot"},
 	"editing_rows_test.go:BenchmarkSetPathRow":                           {"deep", "replaced_name", "search_metadata.count", "shallow", "statuses.50.user.screen_name"},
@@ -4176,6 +4195,10 @@ var benchTableNonLiterals = map[string][]string{
 	"b_test.go:BenchmarkGetField":                                        {"1000", "10000"},
 	"coldstart_test.go:BenchmarkColdStartUnmarshal":                      {"\"goccy\": func(d []byte, v any) error { return goccy.Unmarshal(d, v) }", "\"ours\": func(d []byte, v any) error { return ours.Unmarshal(d, v) }", "\"sonic\": func(d []byte, v any) error { return sonic.ConfigStd.Unmarshal(d, v) }", "\"stdlib\": func(d []byte, v any) error { return json.Unmarshal(d, v) }"},
 	"coldstart_test.go:coldType":                                         {"Name: \"F0\"", "Name: \"F1\"", "Name: \"F2\"", "Name: \"F3\"", "Name: \"F4\"", "Tag: `json:\"f1\"`", "Tag: `json:\"f2\"`", "Tag: `json:\"f3\"`", "Tag: `json:\"f4\"`", "Tag: reflect.StructTag(fmt.Sprintf(`json:\"f0\" x:\"%d\"`, i))", "Type: reflect.TypeOf(\"\")", "Type: reflect.TypeOf([]int(nil))", "Type: reflect.TypeOf(false)", "Type: reflect.TypeOf(float64(0))", "Type: reflect.TypeOf(int(0))"},
+	"cpp_peer_test.go:TestCPPPeerLookupReference":                        {"\"int64_max\": math.MaxInt64", "\"int64_min\": math.MinInt64", "\"negative_zero\": 0", "\"simple\": 7", "\"unrelated_fields\": -7"},
+	"cpp_peer_test.go:TestCPPPeerReference":                              {"fmt.Sprintf(\"%016x\", s.Checksum)", "len(data)", "lookup", "name", "s.Nodes", "uint8(s.Kind)"},
+	"cpp_peer_test.go:cppPeerNames":                                      {"name"},
+	"cpp_peer_test.go:cppPeerReferenceValue":                             {"Nodes: 1"},
 	"crosslib_test.go:TestRecordTheCrossLibraryTable":                    {"u.f", "u.lib"},
 	"crosslib_test.go:TestThisPackageAgreesWithEncodingJSONOnAllTwelve":  {"\"bad UTF-8\": true", "\"lone surrogate\": true"},
 	"crosslib_test.go:crossCases":                                        {"\"bad UTF-8\": \"{\\\"f0\\\":\\\"ok\\\",\\\"junk\\\":\\\"a\\xffb\\\",\\\"f1\\\":5}\"", "\"bad escape\": `{\"f0\":\"ok\",\"junk\":\"a\\qb\",\"f1\":5}`", "\"bad literal tru\": `{\"f0\":\"ok\",\"junk\":tru,\"f1\":5}`", "\"bad number 01\": `{\"f0\":\"ok\",\"junk\":01,\"f1\":5}`", "\"bare minus\": `{\"f0\":\"ok\",\"junk\":-,\"f1\":5}`", "\"double comma\": `{\"f0\":\"ok\",\"junk\":[1,,2],\"f1\":5}`", "\"lone surrogate\": `{\"f0\":\"ok\",\"junk\":\"\\ud800\",\"f1\":5}`", "\"missing colon\": `{\"f0\":\"ok\",\"junk\":{\"a\" 1},\"f1\":5}`", "\"nested bad number\": `{\"f0\":\"ok\",\"junk\":[1,2,00],\"f1\":5}`", "\"raw tab in a string\": \"{\\\"f0\\\":\\\"ok\\\",\\\"junk\\\":\\\"a\\tb\\\",\\\"f1\\\":5}\"", "\"trailing comma\": `{\"f0\":\"ok\",\"junk\":{\"a\":1,},\"f1\":5}`", "\"trailing dot\": `{\"f0\":\"ok\",\"junk\":1.,\"f1\":5}`"},
@@ -4188,6 +4211,7 @@ var benchTableNonLiterals = map[string][]string{
 	"huge_test.go:oneRecord":                                             {"v.Statuses[0]"},
 	"huge_test.go:repeat":                                                {"left: n", "src: src"},
 	"huge_test.go:watchHeap":                                             {"done: make(chan struct{})", "stop: make(chan struct{})"},
+	"inputs_test.go:TestPrepareBenchmarkInputs":                          {"fmt.Sprintf(\"%x\", hash)", "len(data)", "path"},
 	"invalid_test.go:TestInvalidUTF8Encoding":                            {"0xfe", "0xff", "S: \"ok\" + string([]byte{…}) + \"end\""},
 	"maps_test.go:BenchmarkMarshalMap":                                   {"\"int\": mi", "\"string\": ms", "\"struct\": mv", "16", "256", "4", "64", "EscapeHTML: true", "ID: int64(i)", "N: float64(i) * 1.5", "Name: k", "OK: i % 2 == 0", "ValidateStrings: true"},
 	"maps_test.go:BenchmarkMarshalMapAllocs":                             {"ID: int64(i)", "N: float64(i) * 1.5", "Name: k", "OK: i % 2 == 0"},
@@ -4482,21 +4506,13 @@ var benchFixtureBytes = map[string]string{
 // pinConstValue for the three forms and why a numeric constant is in here
 // beside a string one.
 //
-// IT IS EMPTY ON THE TREE AND THAT IS THE RIGHT STATE, not a gate reading
-// nothing. bench/ declares no package-level constant at all today: every
-// `const` in it is function-local — `fairer_test.go`'s and `why_test.go`'s
-// `n`, `handwritten_test.go`'s `hex`, the forty-odd generated `prefix`
-// constants in `easyjson_types_easyjson.go`. Both guards on it are per-entry
-// and both directions are checked, so an empty map is an empty harvest and
-// nothing else; a "must not be empty" guard here would be a claim about
-// bench/ that bench/ does not make, and it is the shape the round before this
-// one judged correct for benchUnpinnedContentVars.
-//
-// The first entry it gets will be the first package-level constant anyone
-// writes, and the two reasons to want one are exactly the two this map is for:
-// a document is easier to read hoisted out of the var that wraps it, and a
-// size that appears in three places is easier to keep in step as a name.
-var benchPkgConsts = map[string]string{}
+// The C++ peer's tag is the first package-level constant in bench/. It is
+// part of the checksum contract shared with the C++ implementation. Every
+// other constant remains function-local. Both directions stay checked; this
+// pin must disappear if the declaration disappears.
+var benchPkgConsts = map[string]string{
+	"cpp_peer_test.go:cppPeerTag": "0x1000 (spec 0 of its const block)",
+}
 
 // benchUnpinnedContentVars is the written-judgement route for a table var
 // whose initialiser carries a string that no content map can read — a fixture
@@ -4694,6 +4710,7 @@ var benchNonCorpusVars = map[string]string{}
 var benchTableTouches = map[string][]string{
 	"coldstart_test.go:BenchmarkColdStartUnmarshal": {"escape: l.f(coldDoc, v)"},
 	"corpus.go:loadCorpus":                          {"call: corpusCache.Load(name)", "call: corpusCache.Store(name, data)"},
+	"cpp_peer_test.go:cppPeerNames":                 {"return: shapeNames"},
 	"getpath_rows_test.go:BenchmarkWidgetGet": {
 		"escape: d.Path(widgetPaths[i % 3])",
 		"escape: gjson.GetBytes(widgetFixture, p)",
@@ -4768,6 +4785,10 @@ var benchTableTouches = map[string][]string{
 var benchTableRows = map[string][]string{
 	"coldstart_test.go:coldType":                   {"row 00: Name: \"F0\" | Type: reflect.TypeOf(int(0)) | Tag: reflect.StructTag(fmt.Sprintf(`json:\"f0\" x:\"%d\"`, i))", "row 01: Name: \"F1\" | Type: reflect.TypeOf(\"\") | Tag: `json:\"f1\"`", "row 02: Name: \"F2\" | Type: reflect.TypeOf(float64(0)) | Tag: `json:\"f2\"`", "row 03: Name: \"F3\" | Type: reflect.TypeOf(false) | Tag: `json:\"f3\"`", "row 04: Name: \"F4\" | Type: reflect.TypeOf([]int(nil)) | Tag: `json:\"f4\"`"},
 	"corpus.go:corpus":                             {"row 00: twitter | citm | canada"},
+	"cpp_peer_test.go:BenchmarkCPPPeer":            {"row 00: parse | walk | consume | lookup"},
+	"cpp_peer_test.go:TestCPPPeerFixture":          {"row 00: {\"s\":\"a\\u0000\\u65e5\\n\",\"a\":[null,true,false,1,-0,1.25,9007199254740993],\"obj\":{\"x\":[]}} | {\"duplicate\":1,\"duplicate\":2} | [] | {} | \"abcdefghijk\" | 1.5", "row 01: {\"a\": | 1 2 | 1e1000"},
+	"cpp_peer_test.go:TestCPPPeerLookupReference":  {"row 00: simple | {\"search_metadata\":{\"count\":7}}", "row 01: negative_zero | {\"search_metadata\":{\"count\":-0}}", "row 02: int64_min | {\"search_metadata\":{\"count\":-9223372036854775808}}", "row 03: int64_max | {\"search_metadata\":{\"count\":9223372036854775807}}", "row 04: unrelated_fields | {\n\t\t\t\"other\":{\"search_metadata\":{\"count\":111}}, \"Search_Metadata\":null,\n\t\t\t\"escaped\\\\key\":\"\\\\\", \"search_metadata\":{\n\t\t\t\t\"COUNT\":222, \"other\":[null,true,{\"count\":333}], \"escaped\\\\key\":\"\\\\\",\n\t\t\t\t\"count\":-7, \"after\":{}, \"after\":[], \"coUnt\":444\n\t\t\t}, \"after\":[1.25,false,\"\\\\\"], \"after\":{}\n\t\t} ", "row 05: duplicate_root | {\"search_metadata\":{\"count\":1},\"search_metadata\":{\"count\":2}}", "row 06: duplicate_count | {\"search_metadata\":{\"count\":1,\"count\":2}}", "row 07: escaped_root | {\"\\u0073earch_metadata\":{\"count\":1}}", "row 08: escaped_count | {\"search_metadata\":{\"co\\u0075nt\":1}}", "row 09: escaped_root_after_other | {\"other\":0,\"\\u0073earch_metadata\":{\"count\":1}}", "row 10: escaped_count_after_other | {\"search_metadata\":{\"other\":0,\"co\\u0075nt\":1}}", "row 11: root_case_only | {\"Search_Metadata\":{\"count\":1}}", "row 12: count_case_only | {\"search_metadata\":{\"COUNT\":1}}", "row 13: missing_root | {}", "row 14: missing_count | {\"search_metadata\":{}}", "row 15: root_array | []", "row 16: metadata_null | {\"search_metadata\":null}", "row 17: count_null | {\"search_metadata\":{\"count\":null}}", "row 18: count_bool | {\"search_metadata\":{\"count\":true}}", "row 19: count_string | {\"search_metadata\":{\"count\":\"1\"}}", "row 20: count_fraction | {\"search_metadata\":{\"count\":1.5}}", "row 21: count_decimal_integer | {\"search_metadata\":{\"count\":1.0}}", "row 22: count_exponent | {\"search_metadata\":{\"count\":1e0}}", "row 23: count_overflow | {\"search_metadata\":{\"count\":9223372036854775808}}", "row 24: count_underflow | {\"search_metadata\":{\"count\":-9223372036854775809}}", "row 25: empty | ", "row 26: truncated | {\"search_metadata\":{\"count\":1}", "row 27: trailing_value | {\"search_metadata\":{\"count\":1}} null", "row 28: trailing_garbage | {\"search_metadata\":{\"count\":1}} x", "row 29: root_trailing_comma | {\"search_metadata\":{\"count\":1},}", "row 30: inner_trailing_comma | {\"search_metadata\":{\"count\":1,}}", "row 31: malformed_before_target | {\"other\":[1,],\"search_metadata\":{\"count\":1}}", "row 32: malformed_after_target | {\"search_metadata\":{\"count\":1},\"other\":[1,]}", "row 33: malformed_inner_after_target | {\"search_metadata\":{\"count\":1,\"other\":[1,]}}"},
+	"cpp_peer_test.go:cppPeerLookupReference":      {"row 00: search_metadata | count"},
 	"editing_rows_test.go:BenchmarkSetPathRow":     {"row 00: shallow | search_metadata.count | search_metadata.count", "row 01: deep | statuses.50.user.screen_name | statuses.50.user.screen_name | replaced_name"},
 	"fair_marshal_test.go:TestEncodersAgree":       {"row 00: S: `a<b>c&d \"quoted\" \\slash` | N: 1e21 | U: \"café \u2028line\"", "row 01: ours | goccy | sonic | sonic-std"},
 	"fair_test.go:BenchmarkAccessShape":            {"row 00: items | nested | x"},
@@ -6216,6 +6237,7 @@ var benchThroughputDivisors = map[string][]string{
 	"b_test.go:BenchmarkGetField":                           {"7x int64(len(data)) [data := genDoc(n)]"},
 	"canada_struct_test.go:BenchmarkUnmarshalCanadaStruct":  {"1x int64(len(data)) [data := loadCorpus(b, \"canada\")]"},
 	"corpus_test.go:BenchmarkCorpus":                        {"8x int64(len(data)) [data := loadCorpus(b, name)]"},
+	"cpp_peer_test.go:BenchmarkCPPPeer":                     {"1x int64(len(data)) [data := cppPeerData(b, name)]"},
 	"decode_rows_test.go:benchAll":                          {"1x int64(len(data)) [data param []byte]"},
 	"easyjson_rows_test.go:BenchmarkEasyjson":               {"1x int64(len(out)) [out := easyjson.Marshal(&ej) (1 of 2)]", "1x int64(len(out)) [out := ours.Marshal(&std) (1 of 2)]", "2x int64(len(canada)) [canada := loadCorpus(b, \"canada\")]", "2x int64(len(twitter)) [twitter := loadCorpus(b, \"twitter\")]"},
 	"editing_rows_test.go:BenchmarkSetPathRow":              {"2x int64(len(data)) [data := loadCorpus(b, \"twitter\")]"},
@@ -6682,6 +6704,7 @@ var benchRunClosureBodies = map[string][]string{
 		"1x { var p ours.Parser b.SetBytes(int64(len(data))) for b.Loop() { if _, err := p.Parse(data); err != nil { b.Fatal(err) } } }",
 		"1x { var p ours.Parser b.SetBytes(int64(len(data))) for b.Loop() { if _, err := p.Scan(data); err != nil { b.Fatal(err) } } }",
 	},
+	"cpp_peer_test.go:BenchmarkCPPPeer": {"1x { data := cppPeerData(b, name) want := cppPeerVerify(b, data) warmup := uint64(1) if value := os.Getenv(\"SIMDJSON_CPP_PEER_WARMUP\"); value != \"\" { var err error warmup, err = strconv.ParseUint(value, 10, 32) if err != nil { b.Fatal(err) } } var p ours.Parser var doc *ours.Doc var err error expected := uint64(want.Kind) switch op { case \"walk\": doc, err = p.Parse(data) expected = want.Nodes case \"consume\": expected = want.Checksum case \"lookup\": var value int64 value, err = cppPeerLookupReference(data) expected = uint64(value) } if err != nil { b.Fatal(err) } operation := func() uint64 { switch op { case \"walk\": return cppPeerWalk(doc.Root()) case \"lookup\": d, err := p.Scan(data) if err != nil { b.Fatal(err) } value := d.Get(\"search_metadata\", \"count\") if value.Kind() != ours.Number { b.Fatal(\"missing integer search_metadata.count\") } return uint64(value.Int()) default: d, err := p.Parse(data) if err != nil { b.Fatal(err) } if op == \"consume\" { return cppPeerConsume(d.Root()) } return uint64(d.Root().Kind()) } } for range warmup { if got := operation(); got != expected { b.Fatalf(\"warmup result %016x, want %016x\", got, expected) } } b.SetBytes(int64(len(data))) b.ReportAllocs() var sink uint64 for b.Loop() { sink += operation() } if sink != expected*uint64(b.N) { b.Fatalf(\"result sink %016x, want %016x\", sink, expected*uint64(b.N)) } b.ReportMetric(float64(uint32(expected)), \"checksum_lo\") b.ReportMetric(float64(uint32(expected>>32)), \"checksum_hi\") b.ReportMetric(float64(want.Nodes), \"nodes\") b.ReportMetric(float64(warmup), \"warmup\") }"},
 	"decode_rows_test.go:benchAll": {
 		"1x { b.SetBytes(int64(len(data))) for b.Loop() { v := mk() if err := f(data, v); err != nil { b.Fatal(err) } } }",
 	},
@@ -7230,6 +7253,7 @@ var benchLibraryEntryPoints = map[string][]string{
 	"canada_struct_test.go":      {"goccy.Unmarshal", "json.Unmarshal", "ours.Unmarshal", "segjson.Unmarshal", "sonic.ConfigStd", "sonic.ConfigStd.Unmarshal"},
 	"coldstart_test.go":          {"goccy.Unmarshal", "json.Unmarshal", "ours.Unmarshal", "sonic.ConfigStd", "sonic.ConfigStd.Unmarshal"},
 	"corpus_test.go":             {"fastjson.Parser", "gjson.Valid", "gojson.Unmarshal", "json.Unmarshal", "msj.Parse", "msj.ParsedJson", "msj.SupportedCPU", "ours.Parser", "sonic.Unmarshal"},
+	"cpp_peer_test.go":           {"json.Decoder", "json.Delim", "json.Marshal", "json.NewDecoder", "json.Number", "ours.Array", "ours.Bool", "ours.Doc", "ours.Kind", "ours.Null", "ours.Number", "ours.Object", "ours.Parser", "ours.String", "ours.Value"},
 	"crosslib_test.go":           {"ours.Unmarshal", "stdjson.Unmarshal"},
 	"decode_rows_test.go":        {"goccy.Unmarshal", "json.Unmarshal", "jsoniter.ConfigCompatibleWithStandardLibrary", "ours.Unmarshal", "segjson.Unmarshal", "sonic.ConfigStd", "sonic.ConfigStd.Unmarshal"},
 	"easyjson_rows_test.go":      {"easyjson.Marshal", "easyjson.Unmarshal", "json.Marshal", "json.Unmarshal", "ours.Marshal", "ours.Unmarshal"},
@@ -7245,6 +7269,7 @@ var benchLibraryEntryPoints = map[string][]string{
 	"guards_test.go":             {"msj.SupportedCPU"},
 	"handwritten_test.go":        {"json.Marshal", "json.Unmarshal", "ours.MarshalTo"},
 	"huge_test.go":               {"json.RawMessage", "json.Unmarshal", "simdjson.Decoder", "simdjson.Delim", "simdjson.NewDecoder"},
+	"inputs_test.go":             {"json.Marshal", "json.Valid"},
 	"invalid_test.go":            {"gojson.Marshal", "json.Marshal", "ours.Marshal", "sonic.ConfigStd", "sonic.ConfigStd.Marshal", "sonic.Marshal"},
 	// bench/jsonv2_test.go is behind //go:build goexperiment.jsonv2 and
 	// go/parser reads it anyway. It had no row here at all until `jsonv2`

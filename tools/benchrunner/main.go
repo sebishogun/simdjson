@@ -40,12 +40,16 @@
 // skipped individually. Every skip lands in the JSON's "skipped" array with a
 // reason, and -include-slow turns the skips off and discovery's timeout off —
 // slow rows then take as long as they take.
+//
+// -manifest FILE bypasses discovery using one complete row name per line.
+// -require-complete saves the snapshot and then fails if any row is skipped,
+// missing, timed out, or failed. Only successful processes with exactly -count
+// samples receive a minimum; raw samples and process failures remain in JSON.
 package main
 
 import (
 	"context"
 	"encoding/json"
-	"errors"
 	"flag"
 	"fmt"
 	"os"
@@ -54,7 +58,6 @@ import (
 	"regexp"
 	"runtime"
 	"sort"
-	"strconv"
 	"strings"
 	"time"
 
@@ -81,7 +84,10 @@ type run struct {
 	// It goes in the JSON now. `-shuffle-seed <Seed>` replays a snapshot's
 	// exact order, which is the only way to tell an ordering effect from a
 	// real change.
-	Seed uint64 `json:"seed,omitempty"`
+	Seed             uint64 `json:"seed,omitempty"`
+	RequestedSamples int    `json:"requestedSamples,omitempty"`
+	Benchtime        string `json:"benchtime,omitempty"`
+	RequireComplete  bool   `json:"requireComplete,omitempty"`
 
 	Benches []bench        `json:"benches"`
 	Skipped []skippedEntry `json:"skipped"`
@@ -89,13 +95,18 @@ type run struct {
 
 // bench is one benchmark's result. Mbps is the MB/s of the same line whose
 // ns/op was the minimum; it is 0 for benchmarks that never called SetBytes.
-// A benchmark that produced no ns/op line at all — skipped, or failed before
-// measuring — carries an error instead of numbers.
+// Failed processes and incomplete sample sets carry an error instead of a
+// minimum; their samples remain available for diagnosis.
 type bench struct {
-	Name  string  `json:"name"`
-	NsMin float64 `json:"nsMin,omitempty"`
-	Mbps  float64 `json:"mbps,omitempty"`
-	Error string  `json:"error,omitempty"`
+	Name         string   `json:"name"`
+	NsMin        float64  `json:"nsMin,omitempty"`
+	Mbps         float64  `json:"mbps,omitempty"`
+	Error        string   `json:"error,omitempty"`
+	Samples      []sample `json:"samples,omitempty"`
+	ExitCode     int      `json:"exitCode"`
+	TimedOut     bool     `json:"timedOut,omitempty"`
+	ProcessError string   `json:"processError,omitempty"`
+	Output       string   `json:"output,omitempty"`
 }
 
 func main() {
@@ -117,6 +128,8 @@ func main() {
 	includeSlow := flag.Bool("include-slow", false,
 		"run discovery without the timeout and keep rows slower than -max-discover-sec")
 	benchFilter := flag.String("bench", ".*", "only run discovered benchmarks whose name matches this regex")
+	manifest := flag.String("manifest", "", "read exact benchmark row names, one per line, instead of running discovery")
+	requireComplete := flag.Bool("require-complete", false, "exit nonzero after saving JSON if any row fails or is skipped, or no rows run")
 	rowSec := flag.Int("max-row-sec", 300,
 		"wall-clock cap per measured row; a row that outlives it is recorded "+
 			"as an error and the run continues. 0 disables. The per-op slow-row "+
@@ -126,11 +139,11 @@ func main() {
 
 	if *bin == "" || *outPath == "" {
 		fmt.Fprintln(os.Stderr, "usage: benchrunner -bench-bin BIN -out JSON "+
-			"[-cwd DIR] [-count N] [-shuffle-seed S] [-max-discover-sec SEC] [-include-slow] [-bench RE]")
+			"[-cwd DIR] [-count N] [-shuffle-seed S] [-max-discover-sec SEC] [-include-slow] [-bench RE] [-manifest FILE] [-require-complete]")
 		os.Exit(2)
 	}
-	if *count < 1 {
-		fmt.Fprintln(os.Stderr, "benchrunner: -count must be at least 1")
+	if *count < 1 || *maxSec < 0 || *rowSec < 0 {
+		fmt.Fprintln(os.Stderr, "benchrunner: -count must be at least 1 and timeouts must be nonnegative")
 		os.Exit(2)
 	}
 	benchRe, err := regexp.Compile(*benchFilter)
@@ -148,82 +161,22 @@ func main() {
 		return c
 	}
 
-	fmt.Printf("listing benchmarks in %s\n", *bin)
-	lout, lerr := binCmd(context.Background(), "-test.list", "^Benchmark").CombinedOutput()
-	if lerr != nil {
-		fmt.Fprintf(os.Stderr, "benchrunner: -test.list: %v\n", lerr)
-	}
-	parents, err := listBenchmarks(lout)
-	if err != nil {
-		fatal(err)
-	}
-	if len(parents) == 0 {
-		// Some binaries' -test.list cannot see benchmarks. Fall back to the
-		// old one-process global 1x run, which is exactly the thing per-parent
-		// discovery exists to avoid — slow rows included — so it is a last
-		// resort and says so.
-		fmt.Fprintln(os.Stderr, "benchrunner: -test.list found no benchmarks; "+
-			"falling back to one global 1x discovery run")
-		dout, derr := binCmd(context.Background(),
-			"-test.run", "^$", "-test.bench", ".", "-test.benchtime", "1x").CombinedOutput()
-		if derr != nil {
-			fmt.Fprintf(os.Stderr, "benchrunner: discovery: %v\n", derr)
-		}
-		parents, err = discoverNames(dout)
+	var names []string
+	var skipped []skippedEntry
+	if *manifest != "" {
+		data, err := os.ReadFile(*manifest)
 		if err != nil {
 			fatal(err)
 		}
+		names, err = parseManifest(data)
+		if err != nil {
+			fatal(fmt.Errorf("manifest: %w", err))
+		}
+		fmt.Printf("read %d benchmarks from %s\n", len(names), *manifest)
+	} else {
+		names, skipped = discover(binCmd, *maxSec, *includeSlow)
 	}
-
-	// Phase 2: each parent at 1x, bounded by -max-discover-sec.
-	var skipped []skippedEntry
-	times := map[string]float64{}
-	for i, parent := range parents {
-		fmt.Printf("discover [%d/%d] %s\n", i+1, len(parents), parent)
-		args := []string{
-			"-test.run", "^$",
-			"-test.bench", "^" + regexp.QuoteMeta(parent) + "($|/)",
-			"-test.benchtime", "1x",
-		}
-		ctx := context.Background()
-		cancel := func() {}
-		if *includeSlow {
-			args = append(args, "-test.timeout", "0s")
-		} else {
-			args = append(args, "-test.timeout", strconv.Itoa(*maxSec)+"s")
-			if *maxSec > 0 {
-				ctx, cancel = context.WithTimeout(ctx, time.Duration(*maxSec)*time.Second)
-			}
-		}
-		out, rerr := binCmd(ctx, args...).CombinedOutput()
-		cancel()
-		// The deadline is detected via ctx.Err, not errors.Is on rerr: when
-		// the context kills the process, exec's Wait reports "signal:
-		// killed" and prefers that over the context error, so
-		// errors.Is(rerr, context.DeadlineExceeded) is false. Checking the
-		// context itself must also survive cancel() above, which turns an
-		// unfired context into context.Canceled.
-		timedOut := errors.Is(ctx.Err(), context.DeadlineExceeded)
-		if timedOut {
-			fmt.Fprintf(os.Stderr, "benchrunner: %s: discovery exceeded %ds\n", parent, *maxSec)
-		}
-		if rerr != nil && len(out) == 0 && !timedOut {
-			skipped = append(skipped, skippedEntry{parent, "discovery process failed: " + rerr.Error()})
-			continue
-		}
-		pt, perr := parseTimes(out)
-		if perr != nil {
-			fatal(perr)
-		}
-		names, skip := planParent(parent, pt, timedOut, *maxSec, *includeSlow)
-		for _, n := range names {
-			times[n] = pt[n]
-		}
-		skipped = append(skipped, skip...)
-	}
-
-	// The -bench filter decides which discovered names actually run.
-	toRun, filtered := filterBench(sortedKeys(times), benchRe)
+	toRun, filtered := filterBench(names, benchRe)
 	skipped = append(skipped, filtered...)
 	sort.Slice(skipped, func(i, j int) bool {
 		return skipped[i].Name < skipped[j].Name
@@ -245,45 +198,25 @@ func main() {
 		if *rowSec > 0 {
 			rctx, rcancel = context.WithTimeout(rctx, time.Duration(*rowSec)*time.Second)
 		}
-		out, rerr := binCmd(rctx,
-			"-test.run", "^$",
-			"-test.bench", "^"+regexp.QuoteMeta(name)+"$",
-			"-test.count", strconv.Itoa(*count),
-			"-test.benchtime", *benchtime,
-			"-test.shuffle", "on").CombinedOutput()
-		rowTimedOut := errors.Is(rctx.Err(), context.DeadlineExceeded)
+		result := measureBenchmark(rctx, binCmd, name, *count, *benchtime)
 		rcancel()
-		if rowTimedOut {
-			// Partial samples that made it out before the cap still count:
-			// the minimum of what was measured is a real minimum. Only a row
-			// with no complete sample at all becomes an error below.
-			fmt.Fprintf(os.Stderr, "benchrunner: %s: row exceeded %ds, using what it printed\n", name, *rowSec)
-		} else if rerr != nil {
-			fmt.Fprintf(os.Stderr, "benchrunner: %s: %v\n", name, rerr)
+		if result.Error != "" {
+			fmt.Fprintf(os.Stderr, "benchrunner: %s: %s\n", name, result.Error)
 		}
-		ns, mbps, perr := minSample(resultLines(name, out))
-		if perr != nil {
-			// A skipped benchmark (or one that failed before measuring) writes
-			// no result line. It is recorded as an error, not a number, and
-			// the run continues: this is the one failure mode that is
-			// legitimate — the corpus missing, a rival library skipping its
-			// own benchmark — and a missing line must not masquerade as a
-			// zero ns/op in the JSON.
-			fmt.Fprintf(os.Stderr, "benchrunner: %s: no ns/op result: %v\n", name, perr)
-			benches = append(benches, bench{Name: name, Error: "no ns/op result"})
-			continue
-		}
-		benches = append(benches, bench{Name: name, NsMin: ns, Mbps: mbps})
+		benches = append(benches, result)
 	}
 
 	r := run{
-		Machine:   hostname(),
-		GoVersion: goVersion(),
-		Tier:      simd.Tier(),
-		Date:      time.Now().Format("2006-01-02"),
-		Seed:      seed,
-		Benches:   benches,
-		Skipped:   skipped,
+		Machine:          hostname(),
+		GoVersion:        goVersion(),
+		Tier:             simd.Tier(),
+		Date:             time.Now().Format("2006-01-02"),
+		Seed:             seed,
+		RequestedSamples: *count,
+		Benchtime:        *benchtime,
+		RequireComplete:  *requireComplete,
+		Benches:          benches,
+		Skipped:          skipped,
 	}
 	data, err := json.MarshalIndent(r, "", "  ")
 	if err != nil {
@@ -300,6 +233,10 @@ func main() {
 	}
 	fmt.Printf("wrote %s: %d benchmarks, %d without a result, %d skipped\n",
 		*outPath, len(benches), len(benches)-countResults(benches), len(skipped))
+	if *requireComplete && (len(benches) == 0 || countResults(benches) != len(benches) || len(skipped) != 0) {
+		fatal(fmt.Errorf("incomplete run: %d accepted, %d failed, %d skipped (results saved to %s)",
+			countResults(benches), len(benches)-countResults(benches), len(skipped), *outPath))
+	}
 }
 
 func hostname() string {

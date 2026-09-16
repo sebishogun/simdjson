@@ -112,7 +112,7 @@ func (e *encodeState) writeNumberLiteral(n string) error {
 		n = "0"
 	}
 	if !isValidNumber(n) {
-		return fmt.Errorf("json: invalid number literal, trying to marshal %q", n)
+		return fmt.Errorf("json: invalid number literal %q", n)
 	}
 	e.buf = append(e.buf, n...)
 	return nil

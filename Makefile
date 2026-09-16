@@ -9,6 +9,8 @@
 
 GO ?= go
 DOCKER ?= docker
+BENCH_WORK_DIR ?= $(CURDIR)/.bench
+override BENCH_WORK_DIR := $(abspath $(BENCH_WORK_DIR))
 
 .PHONY: all verify test test-nested test-race test-tiers test-purego test-cross test-huge fuzz bench fmt fmt-check vet
 
@@ -74,9 +76,9 @@ test-purego: ## Against simd.go's portable reference
 test-cross: ## arm64, s390x and ppc64le under docker + qemu
 	@for p in linux/arm64 linux/s390x linux/ppc64le; do \
 		echo "--- $$p"; \
-		$(DOCKER) run --rm --platform $$p -v "$(PWD)":/src -w /src \
+		$(DOCKER) run --rm --platform $$p -v "$(CURDIR)":/src -w /src \
 			-e GOFLAGS=-buildvcs=false -e CGO_ENABLED=0 golang:1.26 \
-			sh -c 'go test -short -vet=off -timeout 1200s ./...' || exit 1; \
+			sh -c 'go test -short -count=1 -vet=off -timeout 1200s ./...' || exit 1; \
 	done
 
 # THE MULTI-GIGABYTE LANE. Maintainer-only, run by hand, and NEVER a
@@ -98,18 +100,18 @@ HUGE_MEM_KB     ?= 25165824
 HUGE_MEMLIMIT   ?= 18GiB
 HUGE_WALL       ?= 3600
 HUGE_GO_TIMEOUT ?= 3300s
-HUGE_BYTES      ?= 1e9
+HUGE_BYTES      ?= 1000000000
 
-test-huge: ## The 16 GiB lane, by hand, capped. Never in verify. Read HUGE_MEM_KB first.
-	@echo "test-huge allocates about 16 GiB. cap: ulimit -v $(HUGE_MEM_KB) KiB, GOMEMLIMIT=$(HUGE_MEMLIMIT), timeout $(HUGE_WALL)s"
-	( ulimit -v $(HUGE_MEM_KB); \
+test-huge: ## Large-input lane with explicit memory/time caps. Never in verify.
+	@echo "test-huge can exceed the default virtual-memory cap. cap: ulimit -v $(HUGE_MEM_KB) KiB, GOMEMLIMIT=$(HUGE_MEMLIMIT), timeout $(HUGE_WALL)s"
+	( ulimit -v $(HUGE_MEM_KB) && \
 	  SIMDJSON_HUGE=1 GOMEMLIMIT=$(HUGE_MEMLIMIT) timeout $(HUGE_WALL) \
 	  $(GO) test -count=1 -timeout $(HUGE_GO_TIMEOUT) \
 	    -run 'TestBracketStackOverflow|TestPositionAtMaxDocument|TestOverMaxDocument' . )
-	cd bench && ( ulimit -v $(HUGE_MEM_KB); \
+	cd bench && ( ulimit -v $(HUGE_MEM_KB) && \
 	  GOMEMLIMIT=$(HUGE_MEMLIMIT) timeout $(HUGE_WALL) \
-	  $(GO) test -count=1 -timeout $(HUGE_GO_TIMEOUT) -run 'TestHuge' \
-	    -huge -huge-bytes $(HUGE_BYTES) . )
+	  $(GO) test -v -count=1 -timeout $(HUGE_GO_TIMEOUT) -run 'TestHuge' . \
+	    -huge -huge-bytes $(HUGE_BYTES) )
 
 # ---------------------------------------------------------------- performance
 #
@@ -121,19 +123,20 @@ test-huge: ## The 16 GiB lane, by hand, capped. Never in verify. Read HUGE_MEM_K
 # machine's job.
 #
 # The benchmarks are in bench_gate_test.go, in this package, so the gate runs
-# without the competing libraries installed. They need the corpora in /tmp and
-# skip without them.
+# without the competing libraries installed. They read the vendored corpora
+# from testdata/bench/corpus and fail if those inputs are unavailable.
 
 BENCH_BASELINE = testdata/bench/$(shell $(GO) env GOARCH).txt
 # Eight, not six. The baseline is a minimum, and a minimum over fewer samples
 # sits further above the true floor -- so recording at six and comparing against
 # a baseline taken at eight makes every benchmark look slower than it is.
 BENCH_COUNT   ?= 8
-BENCH_OUT     ?= /tmp/simdjson-bench-$(shell $(GO) env GOARCH).txt
+BENCH_OUT     ?= $(BENCH_WORK_DIR)/gate-$(shell $(GO) env GOARCH).txt
 
 .PHONY: bench-run bench-check bench-update bench-agree bench-vs bench-vs-test bench-suite bench-charts bench-all vet-vs vet-v2
 
 bench-run: ## Run the gate benchmarks and write the raw output
+	@mkdir -p '$(dir $(BENCH_OUT))'
 	$(GO) test -run '^$$' -bench 'BenchmarkGate' -count $(BENCH_COUNT) -shuffle=on . > $(BENCH_OUT)
 
 bench-v2: ## The stdlib rows under GOEXPERIMENT=jsonv2, the engine Go 1.27 makes default
@@ -153,6 +156,7 @@ bench-check: bench-run ## Benchmark and fail on anything slower than the baselin
 # that is always available. See docs/wrong.md entries 21 and 23; both times a
 # baseline was nearly recorded from a run something else was using.
 bench-agree: ## Record twice and fail unless the two runs agree
+	@mkdir -p '$(dir $(BENCH_OUT))'
 	$(GO) test -run '^$$' -bench 'BenchmarkGate' -count $(BENCH_COUNT) -shuffle=on . > $(BENCH_OUT).1
 	$(GO) test -run '^$$' -bench 'BenchmarkGate' -count $(BENCH_COUNT) -shuffle=on . > $(BENCH_OUT).2
 	cd tools && $(GO) run ./benchcheck -agree -threshold 5 -baseline $(BENCH_OUT).1 $(BENCH_OUT).2
@@ -165,6 +169,10 @@ bench-update: bench-run ## Re-record the baseline. Say why in the commit message
 	@echo "baseline updated: $(BENCH_BASELINE)"
 
 FUZZTIME ?= 60s
+FUZZ_TIMEOUT ?= 150s
+FUZZ_PROCESS_TIMEOUT ?= 180s
+FUZZ_PARALLEL ?= 2
+FUZZ_LOG_DIR ?= $(BENCH_WORK_DIR)/fuzz/$(shell date -u +%Y%m%dT%H%M%SZ)
 
 # Every one of these compares against encoding/json and demands the same bytes
 # and the same error-or-not, which is the only standard worth holding a JSON
@@ -189,18 +197,18 @@ FUZZ_LIST ?= FuzzAgainstStdlib FuzzUnmarshalAgainstStdlib FuzzMarshalAgainstStdl
              FuzzSchubfachAgainstStrconv FuzzSetPath
 
 fuzz: ## Fuzz each differential against encoding/json for FUZZTIME each
-	@fail=0; \
+	@mkdir -p '$(FUZZ_LOG_DIR)'; fail=0; \
 	for f in $(FUZZ_LIST); do \
-		printf '%-32s ' "$$f"; \
-		if out=$$($(GO) test -run '^$$' -fuzz $$f -fuzztime $(FUZZTIME) . 2>&1); then \
-			printf '%s\n' "$$out" | tail -1; \
+		printf '%s\n' "$$f"; log='$(FUZZ_LOG_DIR)'/"$$f.log"; \
+		if timeout -k 20s $(FUZZ_PROCESS_TIMEOUT) $(GO) test -run '^$$' -timeout $(FUZZ_TIMEOUT) \
+		    -parallel $(FUZZ_PARALLEL) -fuzz "^$$f$$" -fuzztime $(FUZZTIME) . > "$$log" 2>&1; then \
+			cat "$$log"; \
 		else \
-			printf 'FAILED\n'; \
-			printf '%s\n' "$$out" | tail -30; \
+			printf 'FAILED\n'; cat "$$log"; \
 			fail=1; \
 		fi; \
 	done; \
-	if [ $$fail -ne 0 ]; then echo; echo "a fuzzer failed; the output above is its last 30 lines"; exit 1; fi
+	if [ $$fail -ne 0 ]; then echo "a fuzzer failed; full output retained in $(FUZZ_LOG_DIR)"; exit 1; fi
 
 bench: ## Every benchmark once
 	$(GO) test -run '^$$' -bench . -benchmem ./...
@@ -215,7 +223,7 @@ bench: ## Every benchmark once
 # machine that produced it once the files aged out.
 VS_COUNT ?= 8
 VS_BENCH ?= .
-BENCH_BIN  ?= /tmp/simdjson-bench.test
+BENCH_BIN  ?= $(BENCH_WORK_DIR)/bin/comparison.test
 BENCH_SNAP ?= docs/bench/compare-$(shell date +%F).json
 
 bench-vs: ## Measure against sonic, goccy, gjson, fastjson, minio and the stdlib
@@ -226,8 +234,14 @@ bench-vs: ## Measure against sonic, goccy, gjson, fastjson, minio and the stdlib
 # threshold. This is the beyond-reproach measurement; bench-vs is its quick,
 # in-process ancestor.
 bench-suite: ## Build the comparison harness, run one process per benchmark
+	@mkdir -p '$(dir $(BENCH_BIN))'
 	cd bench && $(GO) test -c -o $(BENCH_BIN) .
 	cd tools && $(GO) run ./benchrunner -bench-bin $(BENCH_BIN) -cwd ../bench -benchtime 250ms -count $(VS_COUNT) -out ../$(BENCH_SNAP)
+
+.PHONY: bench-session
+bench-session: ## Run an explicit interleaved plan; BENCH_SESSION_ARGS may include -dry-run
+	@test -n "$(BENCH_SESSION_PLAN)" || { echo 'set BENCH_SESSION_PLAN to a version 1 JSON plan'; exit 1; }
+	cd tools && $(GO) run -mod=readonly ./benchsession -plan "$(abspath $(BENCH_SESSION_PLAN))" $(BENCH_SESSION_ARGS)
 
 # The figures are derived data: committed so the README renders, regenerated
 # by bench-charts, and only meaningful together with the snapshot that made
@@ -260,19 +274,110 @@ fmt: ## Format
 	$(GO) fmt ./...
 
 fmt-check: ## Fail if anything is not gofmt-clean
-	@out=$$(gofmt -l .); if [ -n "$$out" ]; then echo "not gofmt-clean:"; echo "$$out"; exit 1; fi
+	@out=$$(find . \( -path './.git' -o -path './.bench' \) -prune -o -type f -name '*.go' -exec gofmt -l {} +) || exit $$?; \
+	if [ -n "$$out" ]; then echo "not gofmt-clean:"; echo "$$out"; exit 1; fi
 
 vet: ## go vet
 	$(GO) vet ./...
 
-bench-cpp: ## The C++ simdjson baseline on the same corpora (fetches the amalgamation)
-	@test -f bench/cpp/simdjson.cpp || (cd bench/cpp && \
-	  curl -sL -o simdjson.h https://github.com/simdjson/simdjson/releases/download/v4.6.4/simdjson.h && \
-	  curl -sL -o simdjson.cpp https://github.com/simdjson/simdjson/releases/download/v4.6.4/simdjson.cpp)
-	@mkdir -p /tmp/simdjson-cpp && for c in twitter citm canada numbers github_events apache_builds gsoc-2018 instruments update-center mesh mesh.pretty marine_ik; do \
-	  zcat testdata/bench/corpus/$$c.json.gz > /tmp/simdjson-cpp/$$c.json; done
-	cd bench/cpp && clang++ -O3 -std=c++20 -march=native -o /tmp/simdjson-cpp/baseline baseline.cpp simdjson.cpp
-	/tmp/simdjson-cpp/baseline /tmp/simdjson-cpp/twitter.json /tmp/simdjson-cpp/citm.json /tmp/simdjson-cpp/canada.json \
-	  /tmp/simdjson-cpp/numbers.json /tmp/simdjson-cpp/github_events.json /tmp/simdjson-cpp/apache_builds.json \
-	  /tmp/simdjson-cpp/gsoc-2018.json /tmp/simdjson-cpp/instruments.json /tmp/simdjson-cpp/update-center.json \
-	  /tmp/simdjson-cpp/mesh.json /tmp/simdjson-cpp/mesh.pretty.json /tmp/simdjson-cpp/marine_ik.json
+# Repeatable benchmark sessions. Preparation builds and checks inputs before
+# benchsession waits for quiet and starts recording performance measurements.
+BENCH_PREP_TIMEOUT ?= 300s
+BENCH_SAMPLES ?= 8
+BENCH_PLAN_ARGS ?=
+CPP_PLAN_ARGS ?= -cpus 1
+
+.PHONY: bench-tools bench-root-prepare bench-go-prepare bench-cpp-prepare bench-jsonv2-prepare bench-root bench-go bench-cpp-suite bench-jsonv2 bench-repeat bench-cpp bench-report
+.NOTPARALLEL: bench-repeat
+.PHONY: bench-generated bench-generated-prepare
+
+bench-tools:
+	@mkdir -p '$(BENCH_WORK_DIR)/bin'
+	cd tools && timeout $(BENCH_PREP_TIMEOUT) $(GO) build -mod=readonly -o '$(BENCH_WORK_DIR)/bin/benchrunner' ./benchrunner
+	cd tools && timeout $(BENCH_PREP_TIMEOUT) $(GO) build -mod=readonly -o '$(BENCH_WORK_DIR)/bin/benchsession' ./benchsession
+	cd tools && timeout $(BENCH_PREP_TIMEOUT) $(GO) build -mod=readonly -o '$(BENCH_WORK_DIR)/bin/benchplan' ./benchplan
+	cd tools && timeout $(BENCH_PREP_TIMEOUT) $(GO) build -mod=readonly -o '$(BENCH_WORK_DIR)/bin/benchinventory' ./benchinventory
+	cd tools && timeout $(BENCH_PREP_TIMEOUT) $(GO) build -mod=readonly -o '$(BENCH_WORK_DIR)/bin/benchreport' ./benchreport
+
+bench-report: bench-tools ## Validate a saved session and print result tables
+	@test -n "$(BENCH_REPORT_SESSION)" || { echo 'set BENCH_REPORT_SESSION to a saved session directory'; exit 1; }
+	'$(BENCH_WORK_DIR)/bin/benchreport' -session '$(abspath $(BENCH_REPORT_SESSION))' $(BENCH_REPORT_ARGS)
+
+bench-root-prepare: bench-tools
+	'$(BENCH_WORK_DIR)/bin/benchinventory' -root '$(CURDIR)' -suite root -out '$(BENCH_WORK_DIR)/inventory/root'
+	timeout $(BENCH_PREP_TIMEOUT) $(GO) test -mod=readonly -c -o '$(BENCH_WORK_DIR)/bin/root.test' .
+	'$(BENCH_WORK_DIR)/bin/benchplan' -root '$(CURDIR)' -work '$(BENCH_WORK_DIR)' -suite root -binary '$(BENCH_WORK_DIR)/bin/root.test' -runner '$(BENCH_WORK_DIR)/bin/benchrunner' -out '$(BENCH_WORK_DIR)/plans/root.json' -samples $(BENCH_SAMPLES) $(BENCH_PLAN_ARGS)
+
+bench-go-prepare: bench-tools
+	'$(BENCH_WORK_DIR)/bin/benchinventory' -root '$(CURDIR)' -suite go -out '$(BENCH_WORK_DIR)/inventory/go'
+	cd bench && timeout $(BENCH_PREP_TIMEOUT) $(GO) test -mod=readonly -c -o '$(BENCH_WORK_DIR)/bin/comparison.test' .
+	'$(BENCH_WORK_DIR)/bin/benchplan' -root '$(CURDIR)' -work '$(BENCH_WORK_DIR)' -suite go -binary '$(BENCH_WORK_DIR)/bin/comparison.test' -runner '$(BENCH_WORK_DIR)/bin/benchrunner' -out '$(BENCH_WORK_DIR)/plans/go.json' -samples $(BENCH_SAMPLES) $(BENCH_PLAN_ARGS)
+
+bench-generated-prepare: bench-tools
+	'$(BENCH_WORK_DIR)/bin/benchinventory' -root '$(CURDIR)' -suite generated -out '$(BENCH_WORK_DIR)/inventory/generated'
+	timeout $(BENCH_PREP_TIMEOUT) $(GO) test -mod=readonly -c -o '$(BENCH_WORK_DIR)/bin/generated.test' ./internal/gentest
+	'$(BENCH_WORK_DIR)/bin/benchplan' -root '$(CURDIR)' -work '$(BENCH_WORK_DIR)' -suite generated -binary '$(BENCH_WORK_DIR)/bin/generated.test' -runner '$(BENCH_WORK_DIR)/bin/benchrunner' -out '$(BENCH_WORK_DIR)/plans/generated.json' -samples $(BENCH_SAMPLES) $(BENCH_PLAN_ARGS)
+
+bench-cpp-prepare: bench-go-prepare bench-cpp
+	'$(BENCH_WORK_DIR)/bin/benchplan' -root '$(CURDIR)' -work '$(BENCH_WORK_DIR)' -suite cpp -binary '$(BENCH_WORK_DIR)/bin/comparison.test' -runner '$(BENCH_WORK_DIR)/bin/benchrunner' -out '$(BENCH_WORK_DIR)/plans/cpp.json' -cpp-bin '$(CPP_BIN)' -cpp-version '$(CPP_VERSION)' -cpp-compiler '$(CPP_CXX)' -cpp-flags '$(CPP_CXXFLAGS)' -samples $(BENCH_SAMPLES) $(CPP_PLAN_ARGS) $(BENCH_PLAN_ARGS)
+
+bench-jsonv2-prepare: bench-tools
+	'$(BENCH_WORK_DIR)/bin/benchinventory' -root '$(CURDIR)' -suite jsonv2 -out '$(BENCH_WORK_DIR)/inventory/jsonv2'
+	cd bench && GOEXPERIMENT=jsonv2 timeout $(BENCH_PREP_TIMEOUT) $(GO) test -mod=readonly -c -o '$(BENCH_WORK_DIR)/bin/jsonv2.test' .
+	'$(BENCH_WORK_DIR)/bin/benchplan' -root '$(CURDIR)' -work '$(BENCH_WORK_DIR)' -suite go -binary '$(BENCH_WORK_DIR)/bin/jsonv2.test' -runner '$(BENCH_WORK_DIR)/bin/benchrunner' -manifest testdata/bench/jsonv2-manifest.txt -out '$(BENCH_WORK_DIR)/plans/jsonv2.json' -samples $(BENCH_SAMPLES) $(BENCH_PLAN_ARGS)
+
+bench-root: bench-root-prepare ## Root benchmarks, with raw samples and background monitoring
+	'$(BENCH_WORK_DIR)/bin/benchsession' -plan '$(BENCH_WORK_DIR)/plans/root.json' $(BENCH_SESSION_ARGS)
+
+bench-go: bench-go-prepare ## All inventoried Go comparison cases
+	'$(BENCH_WORK_DIR)/bin/benchsession' -plan '$(BENCH_WORK_DIR)/plans/go.json' $(BENCH_SESSION_ARGS)
+
+bench-generated: bench-generated-prepare ## Generated encoders and their reference comparisons
+	'$(BENCH_WORK_DIR)/bin/benchsession' -plan '$(BENCH_WORK_DIR)/plans/generated.json' $(BENCH_SESSION_ARGS)
+
+bench-cpp-suite: bench-cpp-prepare ## Matched Go/C++ comparisons on twelve corpora
+	'$(BENCH_WORK_DIR)/bin/benchsession' -plan '$(BENCH_WORK_DIR)/plans/cpp.json' $(BENCH_SESSION_ARGS)
+
+bench-jsonv2: bench-jsonv2-prepare ## Experimental encoding/json/v2 and stdlib compatibility rows
+	'$(BENCH_WORK_DIR)/bin/benchsession' -plan '$(BENCH_WORK_DIR)/plans/jsonv2.json' $(BENCH_SESSION_ARGS)
+
+bench-repeat: bench-root bench-generated bench-go bench-cpp-suite bench-jsonv2 ## Run the five timing suites sequentially
+
+CPP_VERSION ?= 4.6.11
+CPP_CXX ?= clang++
+CPP_CXXFLAGS ?= -O3 -std=c++20 -march=native
+CPP_WORK_DIR ?= $(BENCH_WORK_DIR)/cpp
+CPP_SOURCE_DIR ?= $(CPP_WORK_DIR)/$(CPP_VERSION)
+CPP_BIN ?= $(CPP_WORK_DIR)/baseline-$(CPP_VERSION)
+CPP_BUILD_TIMEOUT ?= 180s
+CPP_TIMEOUT ?= 120s
+# With no CPP_ARGS this target prepares the executable only. Select one case
+# explicitly; expected values come from bench's TestCPPPeerReference output.
+# For interleaving use --samples 1 and invoke each peer eight times externally.
+CPP_ARGS ?=
+
+bench-cpp: ## Build latest-pinned C++ peer; run one bounded case when CPP_ARGS is supplied
+	@set -eu; src='$(CPP_SOURCE_DIR)'; mkdir -p "$$src"; \
+	  if test -f "$$src/version" && test "$$(cat "$$src/version")" = '$(CPP_VERSION)'; then \
+	    mv "$$src/version" "$$src/.source-version"; \
+	  fi; \
+	  if ! (test -s "$$src/simdjson.h" && test -s "$$src/simdjson.cpp" && \
+	        test -f "$$src/.source-version" && test "$$(cat "$$src/.source-version")" = '$(CPP_VERSION)' && \
+	        cd "$$src" && sha256sum -c SHA256SUMS >/dev/null 2>&1); then \
+	    base='https://github.com/simdjson/simdjson/releases/download/v$(CPP_VERSION)'; \
+	    curl --fail --location --silent --show-error --connect-timeout 15 --max-time 120 -o "$$src/simdjson.h.tmp" "$$base/simdjson.h"; \
+	    curl --fail --location --silent --show-error --connect-timeout 15 --max-time 120 -o "$$src/simdjson.cpp.tmp" "$$base/simdjson.cpp"; \
+	    test -s "$$src/simdjson.h.tmp"; test -s "$$src/simdjson.cpp.tmp"; \
+	    grep -Fq '#define SIMDJSON_VERSION "$(CPP_VERSION)"' "$$src/simdjson.h.tmp"; \
+	    mv "$$src/simdjson.h.tmp" "$$src/simdjson.h"; mv "$$src/simdjson.cpp.tmp" "$$src/simdjson.cpp"; \
+	    (cd "$$src" && sha256sum simdjson.h simdjson.cpp > SHA256SUMS); \
+	    printf '%s\n' '$(CPP_VERSION)' > "$$src/.source-version"; \
+	  fi
+	@mkdir -p '$(dir $(CPP_BIN))'
+	timeout $(CPP_BUILD_TIMEOUT) $(CPP_CXX) $(CPP_CXXFLAGS) -I'$(CPP_SOURCE_DIR)' \
+	  -o '$(CPP_BIN)' bench/cpp/baseline.cpp '$(CPP_SOURCE_DIR)/simdjson.cpp'
+	@if test -n '$(CPP_ARGS)'; then \
+	  timeout $(CPP_TIMEOUT) '$(CPP_BIN)' $(CPP_ARGS); \
+	else \
+	  printf 'built %s; pass CPP_ARGS with --operation, --file, --iterations and independent expected values\n' '$(CPP_BIN)'; \
+	fi

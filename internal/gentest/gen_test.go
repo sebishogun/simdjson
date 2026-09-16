@@ -49,6 +49,8 @@ func TestGeneratedMatchesReflect(t *testing.T) {
 		{ValidateStrings: true},
 		{EscapeHTML: true, ValidateStrings: true},
 		{EscapeHTML: true, ValidateStrings: true, SortMapKeys: true},
+		{OmitZeroStructFields: true},
+		{EscapeHTML: true, ValidateStrings: true, SortMapKeys: true, OmitZeroStructFields: true},
 	}
 	for oi, o := range opts {
 		for i, v := range vals {
@@ -112,6 +114,39 @@ func TestGeneratedNested(t *testing.T) {
 		t.Fatalf("in a map:\n gen %s\n std %s", got, want)
 	}
 	fmt.Fprint(&bytes.Buffer{}, "")
+}
+
+func TestGeneratedZeroOmission(t *testing.T) {
+	vals := []ZeroFields{
+		{},
+		{Numbers: []int{}, Values: []ZeroValue{}},
+		{Nested: ZeroNested{Words: []string{}}},
+		{Nested: ZeroNested{Skipped: 1}},
+		{Nested: ZeroNested{hidden: 1}},
+		{Value: ZeroValue{N: 7}, Address: ZeroPointer{N: 9}, Number: 11},
+		{Pointer: &ZeroPointer{N: 9}},
+		{Pointer: &ZeroPointer{}, Values: []ZeroValue{{N: 7}, {N: 1}}},
+		{Numbers: []int{0, 1}, Nested: ZeroNested{N: 1}, Wrong: WrongZeroSignature{N: 1}},
+	}
+	for _, omit := range []bool{false, true} {
+		o := simdjson.Std
+		o.OmitZeroStructFields = omit
+		for i, v := range vals {
+			t.Run(fmt.Sprintf("omit=%t/value=%d", omit, i), func(t *testing.T) {
+				got, err := o.Marshal(v)
+				if err != nil {
+					t.Fatal(err)
+				}
+				want, err := o.Marshal(PlainZeroFields(v))
+				if err != nil {
+					t.Fatal(err)
+				}
+				if !bytes.Equal(got, want) {
+					t.Fatalf("generated %s; ordinary %s", got, want)
+				}
+			})
+		}
+	}
 }
 
 // TestDeclinedTypesAreDeclined: the generator must refuse what it cannot do

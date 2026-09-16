@@ -23,6 +23,7 @@ package simdjson
 import (
 	"encoding/json"
 	"reflect"
+	"strconv"
 	"sync"
 	"sync/atomic"
 	"unsafe"
@@ -36,6 +37,9 @@ import (
 // value under the same [Options], including the escaping and the field order.
 // A registered encoder that disagrees produces wrong output with no error, so
 // whatever writes one owes a differential test against [Marshal].
+// [AppendFloat] rejects NaN and infinities; when fn is invoked through a
+// registered encoder, that failure is returned by the encoding API. Other
+// panics from fn propagate to its caller.
 type AppendFunc func(dst []byte, p unsafe.Pointer, opts Options) []byte
 
 // registeredEncoders holds what RegisterEncoder was given, keyed by type
@@ -73,16 +77,22 @@ var registeredEncoders sync.Map // reflect.Type -> encodeFn
 // map, not that one was on its way in when a panic overtook it.
 var registeredInline atomic.Bool
 
-// anyEncoderCompiled is set by freezeRegistryFor, which is the one place a
-// compile records itself. It is the whole enforcement of "register before
-// anything is encoded": after the first compile a registration cannot reach
-// the encoders already built, so RegisterEncoder panics instead of being
-// silently partial.
+// registeredAny marks a registration for the static element type of []any
+// and map[string]any. Those containers then use compiled encoders, which keep
+// the interface type intact, instead of dispatching straight on each element's
+// dynamic type. Checked once per container, never through a per-element map
+// lookup, and published under registryMu with the registration itself.
+var registeredAny atomic.Bool
+
+// anyEncoderCompiled freezes registrations at the first encode or compile.
+// The encode boundary also covers values written entirely by encodeAny, where
+// no encoder is compiled. Once true it never changes, so later encodes need
+// only the atomic load in freezeRegistry.
 var anyEncoderCompiled atomic.Bool
 
-// registryMu orders a registration against a compile. RegisterEncoder takes it
-// for WRITING; freezeRegistryFor -- the only place the flag above is set and
-// the only place a compile reads the registry -- takes it for READING.
+// registryMu orders a registration against the first encode and every compile.
+// RegisterEncoder takes it for writing; freezeRegistry and freezeRegistryFor
+// take it for reading before setting the flag above.
 //
 // The atomics alone close the window in ONE DIRECTION. docs/wrong.md entry 90
 // §3 argued that direction and only that one: with the store ahead of the
@@ -96,13 +106,23 @@ var anyEncoderCompiled atomic.Bool
 // §2 closed, reopened by the error path of entry 90 §3's own fix.
 //
 // Under the lock the panic path never stores anything, so there is nothing to
-// put back: a registration either completes before any compile records itself,
-// or it panics having touched neither the registry nor registeredInline.
+// put back: a registration either completes before encoding starts, or it
+// panics having touched neither the registry nor either registration flag.
 //
-// It costs one uncontended RLock per (type, addressability) COMPILE -- once
-// per type, never per value -- and one Lock per registration. Nothing on the
-// encode path takes it.
+// The read lock is taken at startup and once per (type, addressability)
+// compilation. Subsequent encodes do not take it.
 var registryMu sync.RWMutex
+
+// freezeRegistry orders the first encode against registration even when the
+// value is nil or follows a decoder-shape fast path without compiling a type.
+func freezeRegistry() {
+	if anyEncoderCompiled.Load() {
+		return
+	}
+	registryMu.RLock()
+	anyEncoderCompiled.Store(true)
+	registryMu.RUnlock()
+}
 
 // freezeRegistryFor records that an encoder for t is being compiled and reads
 // t's registration under the same lock, so no registration can land between
@@ -205,11 +225,34 @@ func RegisterEncoder[T any](fn AppendFunc) {
 			"ignored at others; it is refused instead")
 	}
 	enc := encodeFn(func(e *encodeState, p unsafe.Pointer, rv reflect.Value) error {
-		// The buffer goes out and comes back rather than being appended to
-		// through e, so a registered encoder needs no knowledge of the encoder
-		// state and cannot get it wrong.
-		e.buf = fn(e.buf, p, e.opts)
-		return nil
+		// AppendFunc has no error result. Convert only the private failure
+		// emitted by AppendFloat; a user's panic, including a public JSON
+		// error, must keep its ordinary panic behavior.
+		completed := false
+		var caught any
+		func() {
+			defer func() {
+				if !completed {
+					caught = recover()
+				}
+			}()
+			// The buffer goes out and comes back rather than being appended
+			// to through e, so a registered encoder needs no knowledge of the
+			// encoder state and cannot get it wrong.
+			e.buf = fn(e.buf, p, e.opts)
+			completed = true
+		}()
+		if completed {
+			return nil
+		}
+		// A nil payload can still be a panic with GODEBUG=panicnil=1.
+		// Checking after the inner call also preserves runtime.Goexit: it
+		// continues unwinding the goroutine and never reaches this code.
+		failure, ok := caught.(appendFloatFailure)
+		if !ok {
+			panic(caught)
+		}
+		return failure.unsupportedValueError()
 	})
 	// ONE CHECK, UNDER THE LOCK, AHEAD OF BOTH STORES. Check-then-store on the
 	// bare atomic left a window in which a compile read an empty registry, set
@@ -239,6 +282,9 @@ func RegisterEncoder[T any](fn AppendFunc) {
 	}
 	if inlineWrittenKind(t.Kind()) {
 		registeredInline.Store(true)
+	}
+	if t == reflect.TypeFor[any]() {
+		registeredAny.Store(true)
 	}
 	registeredEncoders.Store(t, enc)
 	registryMu.Unlock()
@@ -280,10 +326,38 @@ func AppendInt(dst []byte, v int64) []byte { return appendInt(dst, v) }
 func AppendUint(dst []byte, v uint64) []byte { return appendUint(dst, v) }
 
 // AppendFloat appends v in the shortest form that round-trips, as JSON
-// requires. bits is 32 or 64.
+// requires. bits is 32 or 64; 32 rounds v to float32 first. It panics for NaN
+// or an infinity, including overflow while rounding to float32. When called
+// by a registered [AppendFunc], the encoding API returns that failure as an
+// [encoding/json.UnsupportedValueError].
+//
+// The wrapper stays small enough to inline: the all-ones-exponent guard lives
+// in the formatter, so the registered and generated hot paths pay one call per
+// float, not two.
 func AppendFloat(dst []byte, v float64, bits int) []byte {
+	if bits == 32 {
+		v = float64(float32(v))
+	}
 	return appendFloat(dst, v, bits)
 }
+
+// appendFloatFailure is private so registered encoders cannot accidentally
+// turn their own error panics into Marshal errors. It carries only the value;
+// no state or buffer from the interrupted callback escapes in the error.
+type appendFloatFailure struct {
+	v    float64
+	bits int
+}
+
+func (f appendFloatFailure) unsupportedValueError() *json.UnsupportedValueError {
+	v := reflect.ValueOf(f.v)
+	if f.bits == 32 {
+		v = reflect.ValueOf(float32(f.v))
+	}
+	return &json.UnsupportedValueError{Value: v, Str: strconv.FormatFloat(f.v, 'g', -1, f.bits)}
+}
+
+func (f appendFloatFailure) Error() string { return f.unsupportedValueError().Error() }
 
 // AppendBool appends "true" or "false".
 func AppendBool(dst []byte, v bool) []byte {

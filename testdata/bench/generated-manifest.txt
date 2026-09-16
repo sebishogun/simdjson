@@ -1,0 +1,3 @@
+BenchmarkGeneratedVsReflect/generated
+BenchmarkGeneratedVsReflect/reflect
+BenchmarkGeneratedVsReflect/stdlib

@@ -287,7 +287,7 @@ files on every `go test ./...`.
 **HOW MANY ARE STILL MISSING IS NOT A SUBTRACTION, and an earlier version of
 this sentence made it one.** Reproducibly, on the tree today:
 
-	## entries in wrong.md                          91
+	## entries in wrong.md                          95
 	entries whose body carries a loss word          54
 	  (reverted / regression / slower / lost /
 	   Removed whole / not used / did not move)
@@ -466,3 +466,21 @@ The remaining v0.8-to-v1 gaps are recorded in the
   Rust peers.
 
 The ledger alone owns task IDs, states, evidence and exits.
+
+## Benchmark re-measurement, opened 2026-09-06
+
+The README's tables come from `docs/bench/compare-2026-08-08.json`. Two newer
+snapshots are committed and not cited, both taken on the Go version the root
+module now requires.
+
+The `Marshal large` ranking was removed from the README because it holds on the
+cited snapshot and on neither newer one, and the benchmark moves between them by
+more than the noise floor. A second sentence, claiming the `ours` column beat
+every library but goccy at every size, was removed because it was false on the
+cited snapshot's own table. Both are in
+[archive/benchmark-snapshots.md](archive/benchmark-snapshots.md) with the
+numbers; the two matching pins were dropped from `readmeProseClaims`.
+
+Repointing the README needs a fresh snapshot taken under
+[verification.md](verification.md)'s discipline, every table re-derived from it
+in the same commit, and the figures re-rendered to match.

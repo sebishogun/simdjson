@@ -1,196 +1,159 @@
 # LLD: Value, ownership and lifetime
 
-Low-level design for the `Doc`/`Value` surface: what a cursor is, what each
-accessor returns, which results borrow the document (or its input) and which
-are copies, and what is safe under concurrency. Every claim cites the current
-source; the exact API names below are the shipped ones.
+Source: [simdjson.go](../../simdjson.go), [value.go](../../value.go),
+[api.go](../../api.go), [path.go](../../path.go), and
+[unmarshal.go](../../unmarshal.go).
 
-Canonical companions: [index-and-validation](index-and-validation.md) for how
-the index under a `Value` is built, [streaming-and-parallelism](streaming-and-parallelism.md)
-for the different lifetime rules of streaming `Value`s, [verification](../verification.md)
-for how the contracts are held.
+A `Value` is a cursor into a document. This document describes navigation,
+typed access, and the lifetimes of copied and borrowed results. Index
+construction is described in [index-and-validation](index-and-validation.md).
 
-## The shapes
+## Document and cursor state
 
-`Doc` (simdjson.go:116) holds the input `data`, the index `ix`, the root
-`Value`, and per-document decode state:
+`Doc` holds the input bytes, an index, a root `Value`, and mutable navigation
+and decode state. Its decode storage includes:
 
-- `strbuf` — the document's decoded-string buffer (simdjson.go:144-161);
-- `anySlab`/`anyvals` — `[]any` backing arrays carved exact-size for the
-  any-decode (simdjson.go:163-171);
-- `f64buf` — float64 payloads for numbers boxed into `any` (simdjson.go:173-179);
-- `scratch` — one string's unescape workspace (simdjson.go:181-183);
-- `strictSkip`, `useNumber`, `disallowUnknown`, `savedErr`, `depth`, `brAt`,
-  `noWS`/`wsw`, `errBase`, `keyPos` (simdjson.go:125-224).
+- `strbuf`, append-only chunks holding decoded string bytes;
+- `anySlab`, backing arrays for decoded `[]any`, and `anyvals`, temporary
+  array-construction storage;
+- `f64buf`, float payloads boxed into `any`;
+- `scratch`, a reusable buffer for unescaping one string before interning it;
+- traversal cursors, whitespace-skip state, depth, error context, and decoder
+  options.
 
-`Value` is four fields — `d *Doc`, `kind Kind`, `start`, `end` (simdjson.go:305-310).
-It is a cursor into the index, not an owner of anything.
-
-(Known doc defect, noted without editing source: two comments in
-simdjson.go:746 and 955 still say the `Value` the descent builds is "five
-words"; the struct is four fields / four machine words, and those comments
-predate this correction. They are a source-side staleness, not a contract.)
-
-`Kind` (simdjson.go:84-94): `Invalid`, `Null`, `Bool`, `Number`, `String`,
-`Array`, `Object`.
+`Value` contains `d *Doc`, `kind Kind`, and the byte offsets `start` and `end`.
+The kinds are `Invalid`, `Null`, `Bool`, `Number`, `String`, `Array`, and
+`Object`. Holding a cursor retains its document; it does not make borrowed
+input or reusable index storage immutable.
 
 ## Navigation
 
-| method | source | contract |
-|---|---|---|
-| `Doc.Root` | simdjson.go:286 | the document's top-level value |
-| `Doc.Get(path ...string)` | simdjson.go:293 | walk object keys; missing key or non-object yields `Invalid`, chainable |
-| `Value.Get(path ...string)` | api.go:23 | the same walk relative to `v` |
-| `Value.Key(name)` | value.go:19 | one field of an object; missing → `Invalid` (`Value{}`) |
-| `Value.Index(n)` | value.go:69 | nth element of an array; non-array, `n<0`, or past the end → `Invalid` |
-| `Value.Len()` | value.go:92 | element/field count, 0 for other kinds |
-| `Value.Path(path)` / `Doc.Path` | path.go:44, 57 | dot-separated path; empty path is the identity; see grammar below |
-| `Value.ForEach(fn)` | value.go:107 | array elements until `fn` returns false |
-| `Value.ForEachKey(fn)` | value.go:126 | object fields until `fn` returns false |
-| `Value.All()` | api.go:98 | `iter.Seq2[int, Value]` over array elements; nothing for other kinds |
-| `Value.Members()` | api.go:118 | `iter.Seq2[string, Value]` over object fields; not called `All` because an object and an array are different shapes |
-| `Value.Keys()` | api.go:128 | `iter.Seq[string]` of object field names |
-| `Value.Values()` | api.go:138 | array elements or object field values |
+| Method | Contract |
+|---|---|
+| `Doc.Root` | Returns the top-level value |
+| `Doc.Get(path ...string)`, `Value.Get(path ...string)` | Follows object keys; an absent key or non-object yields `Invalid` |
+| `Value.Key(name)` | Looks up one object field; missing or non-object yields `Invalid` |
+| `Value.Index(n)` | Returns an array element; negative, out-of-range, or non-array yields `Invalid` |
+| `Value.Len()` | Counts array elements or object fields; returns zero for other kinds |
+| `Value.Path(path)`, `Doc.Path(path)` | Follows a dotted path; the empty path returns the starting value |
+| `Value.ForEach(fn)` | Visits array elements until the callback returns false |
+| `Value.ForEachKey(fn)` | Visits object fields until the callback returns false |
+| `Value.All()` | Returns an `iter.Seq2[int, Value]` over array elements |
+| `Value.Members()` | Returns an `iter.Seq2[string, Value]` over object fields |
+| `Value.Keys()` | Returns an `iter.Seq[string]` of object field names |
+| `Value.Values()` | Iterates array elements or object field values |
 
-Path grammar (path.go:22-37): components separated by dots, a numeric component
-indexes an array, `*` and `?` match a component (first match wins), `a\.b` is a
-literal dot in a name, and the gjson query language — `#(...)` filters, `|`,
-`@` modifiers, `[...]`/`{...}` subselectors — is deliberately absent
-(path.go:34-37). `Key` compares against raw bytes when the key has no escape
-and unescapes only when it does (value.go:36-45).
+The path grammar in [path.go](../../path.go) separates components with dots.
+Numeric components index arrays and name keys in objects. `*` matches a run
+of bytes and `?` one byte within a component; a wildcard selects
+the first matching field or element. Backslash escaping allows literal dots
+in key names. Filters, modifiers, multipath expressions, and subselectors are
+outside this grammar.
 
-All navigation walks structural positions, so stepping over a large nested
-value costs one bracket match rather than a parse (value.go:14-18).
+`GetPath(data, path)` calls `Scan` before following the path. A scanner error
+or missing path produces `Invalid`; the function does not reject all malformed
+JSON. Use `Parse` followed by `Doc.Path` to validate the entire input.
+[path_test.go](../../path_test.go) covers the path grammar and representative
+scanner rejection. `GetMany` accepts object-key component slices and uses
+`Parse`, as described in [api.go](../../api.go).
+
+`Key` compares clean keys against input bytes and unescapes keys when needed.
+Navigation skips a nested container through `matchBracket`. `Index(n)` walks
+the preceding elements; the structural index is not an array-element lookup
+table.
 
 ## Typed access
 
-| method | source | returns |
-|---|---|---|
-| `Value.String()` | value.go:164 | the string contents, always a new Go string: clean strings cost one `[]byte`→`string` copy, escaped strings unquote into fresh storage — safe to keep past the document |
-| `Value.StringNoCopy()` | value.go:193 | no-copy view when the string needs no unescaping — see lifetime below |
-| `Value.Int()` | value.go:220 | number as `int64`, via `strconv.ParseInt` with `ParseFloat` fallback; 0 for non-numbers |
-| `Value.Float()` | value.go:236 | number as `float64`, fast path `parseFloat64Fast` then `strconv.ParseFloat`; 0 for non-numbers |
-| `Value.Bool()` | value.go:248 | `true` iff kind is `Bool` and the first byte is `'t'` |
-| `Value.IsNull()` | value.go:251 | kind is `Null` |
-| `Value.Time()` | api.go:154 | RFC 3339 parse of a string value; zero `Time` if not a string or not parseable |
-| `Value.Raw()` | simdjson.go:319 | the value's bytes, undecoded, pointing into the document; `nil` for `Invalid` |
-| `Value.Decode(out)` | unmarshal.go:96 | unmarshal this subtree into `out` (non-nil pointer, else `json.InvalidUnmarshalError`); `Invalid` value decodes with `errSyntax("decoding an invalid value")` (unmarshal.go:101-103) |
-| `Doc.Unmarshal(v)` | unmarshal.go:90 | decode the already-parsed document |
+| Method | Result |
+|---|---|
+| `Value.String()` | Decoded string independent of input storage; empty string for other kinds |
+| `Value.StringNoCopy()` | Input-backed string when no unescaping or UTF-8 repair is needed; otherwise a decoded copy |
+| `Value.Int()` | `int64` via `strconv.ParseInt`, with `ParseFloat` fallback; zero for a non-number or failed conversion |
+| `Value.Float()` | `float64` via the fast parser, with `strconv.ParseFloat` fallback; zero for a non-number |
+| `Value.Bool()` | True for the JSON value `true`; false otherwise |
+| `Value.IsNull()` | Whether the kind is `Null` |
+| `Value.Time()` | RFC 3339 string parsed as a time; zero time if the kind or parse does not match |
+| `Value.Raw()` | Borrowed bytes for the complete value; nil for `Invalid` |
+| `Value.Decode(out)` | Decodes the subtree into a non-nil pointer; errors on `Invalid` or an unsuitable destination |
+| `Doc.Unmarshal(out)` | Decodes the already-parsed root |
 
-The typed accessors are silent on kind mismatch — `Int` on a string returns 0 —
-because a `Value` that "does not exist" is represented by the `Invalid` kind
-rather than an error, and chaining is the common case (simdjson.go:288-292).
+`Exists()` is `kind != Invalid`. A missing value and a present `null` are
+therefore distinct. Decoding `null` follows the destination-type rules of
+`encoding/json`; for example, it sets a pointer to nil without calling the
+pointee's `Unmarshaler`.
 
-## Borrowed vs owned
+## Input and string ownership
 
-The distinction is the whole of the lifetime contract:
+`Parse` and `Scan` retain the caller's input without copying it. Keep those
+bytes unmodified while using the document or any input-backed result.
 
-- **`Value.Raw` and `Value.StringNoCopy` alias the document** — and through the
-  document, the slice passed to `Parse`/`Scan`. `StringNoCopy` is "only valid
-  while that slice is unmodified and reachable, and writing through the
-  original slice changes a string — which Go otherwise guarantees cannot
-  happen" (value.go:182-187). A string containing an escape has nothing to
-  alias and is unescaped exactly as `String` does, so the method "is never
-  wrong, only sometimes no faster" (value.go:189-192).
-- **`Value.String` copies, always.** `unquote` returns a fresh Go string in
-  every case: a clean string is one `[]byte`→`string` copy (value.go:268-269),
-  a non-ASCII no-escape string the same copy through `sanitize`
-  (value.go:271-272), and an escaped string is unescaped into fresh storage
-  and converted (value.go:274). The result never aliases the document, so it
-  is safe past the input's lifetime and past `MappedFile.Close`; the only
-  strings that alias input are `StringNoCopy` and `Raw`. The comment on
-  `String` itself — "A string with no escape is returned without copying the
-  bytes out of the document" (value.go:160-163) — is a stale source-doc
-  defect, and the same claim in `Parse`'s comment (simdjson.go:251-252) is
-  stale too. Noted here; not edited in Go.
-- **Decoded strings are owned by the document's `strbuf`**, a growing
-  append-only buffer whose chunks are abandoned (never moved) when full, "so a
-  string handed out earlier can never be overwritten" (simdjson.go:144-161).
-  This is the `Decode` path: `decodeStr` interns every string it produces,
-  clean or escaped (simdjson.go:842-861) — distinct from `Value.String`,
-  which never interns. It lives on the `Doc`, fresh per parse; reusing it
-  across parses "would hand the next document's bytes to the previous
-  document's strings" (simdjson.go:158-160). The same design covers `[]any`
-  (`anySlab`, simdjson.go:163-171) and boxed floats (`f64buf`, simdjson.go:173-179,
-  and `boxFloat`'s interface layout at simdjson.go:1079-1112).
-- **`MappedFile` results borrow the mapping.** `Bytes`, `Doc`, `Value.Raw` and
-  `Value.StringNoCopy` are valid only until `Close`; the mapped `Bytes` slice
-  is read-only and writing to it faults; `Value.String` copies and can outlive
-  the mapping (mmap_unix.go:25-30, 86-91). `OpenFile` maps with
-  `PROT_READ|MAP_SHARED` and `MADV_SEQUENTIAL` (mmap_unix.go:63-71), rejects
-  empty files (mmap_unix.go:53-57) and documents over `maxDocument`
-  (mmap_unix.go:58-62). On platforms without mmap (Windows, js/wasm, plan9)
-  the file is read into memory instead — "the whole document is on the heap" —
-  and the doc comment says so rather than hiding it (mmap_other.go:1-17).
+`String` goes through `unquote` in [value.go](../../value.go). Clean strings
+are copied; escaped strings are decoded into independent storage; invalid
+UTF-8 is replaced. The result can outlive the input or a mapped file.
 
-## Compatibility types
+`StringNoCopy` aliases nonempty clean ASCII or valid UTF-8 content without
+escapes. Escaped content and invalid UTF-8 use `unquote` and return a copy.
+Treat the result as borrowed unless its copied path is known: the backing
+input must remain reachable and unmodified, and a mapping must remain open.
+[nocopy_test.go](../../nocopy_test.go) checks value agreement and the clean
+string's aliasing behavior.
 
-`RawMessage`, `Marshaler`, `Unmarshaler`, `Token`, `Delim` and the
-`encoding/json` error types are aliases, not defined types — "a defined type
-would not satisfy the interfaces encoding/json checks for" (compat.go:4-14,
-23-68). There is deliberately **no `Number` alias**: this package already
-exports `Number` as a `Kind` constant, and that name was published first
-(compat.go:26-29). `Decoder.UseNumber` and `Value.Decode` produce
-`json.Number` exactly, spelled with its own import. `SyntaxError` is a defined
-type because it must be constructible here and `json.SyntaxError`'s `msg` field
-is unexported (simdjson.go:55-58).
+Decoded strings use `Doc.intern` and `decodeStr` in
+[simdjson.go](../../simdjson.go). These append to `strbuf` without overwriting
+bytes already returned. When a chunk fills, a new chunk is allocated and old
+chunks remain reachable through decoded results. `carveAny` and `boxFloat`
+use the same lifetime model for array backing storage and boxed numbers.
+Resetting a pooled `Doc` header does not overwrite that result storage.
+Custom unmarshalers retain their own copying obligations under their interface
+contracts.
 
-## Invalid, missing and null are distinct
+## Reuse, streaming, and files
 
-- `Exists()` is `kind != Invalid` (simdjson.go:316). A missing key, an
-  out-of-range index, a path into a non-object, and `GetPath` on a document
-  that does not parse all produce `Invalid` (value.go:19-21; path.go:76-78).
-- `IsNull()` is `kind == Null` — a present `null` (value.go:251).
-- Decoding distinguishes them: `Value.Decode` on `Invalid` errors, while
-  `null` into a pointer nils the pointer without consulting the pointee's
-  `Unmarshaler` — encoding/json's `indirect()` rule (unmarshal.go:150-160).
+`Parser.Parse` and `Parser.Scan` reuse the parser's index. Consume a returned
+`Doc` and its cursors before the next call on that parser, including a call
+that fails. Package-level `Parse` and `Scan` allocate independent document
+state but still borrow input bytes.
 
-## Iteration and retention
+`Decoder.Value` borrows a reusable batch; its cursor is valid only until the
+next decoder call. `ForEachLine`, `ForEachLineReader`, and
+`ForEachLineReaderParallel` provide cursors valid for the callback's duration.
+Use `String`, decode into owned values, or copy `Raw` before retaining a
+result beyond those boundaries. Streaming mechanisms are described in
+[streaming-and-parallelism](streaming-and-parallelism.md).
 
-`ForEach`/`ForEachKey` pass `Value`s that are cursors into the document and
-remain valid for as long as the document does — holding one from a whole-
-document `Parse` is fine. The exceptions are the streaming surfaces, where
-retention is explicitly forbidden:
+`OpenFile` in [mmap_unix.go](../../mmap_unix.go) uses a read-only shared
+mapping and rejects empty files or files above `maxDocument`. `MappedFile.Bytes`,
+its `Doc`, its cursors, and input-backed results are valid until `Close`.
+Writing through the mapped bytes is unsupported. `String` returns storage
+that can outlive the mapping, covered by
+[TestOpenFileStringOutlivesClose](../../mmap_test.go).
+On platforms selected by [mmap_other.go](../../mmap_other.go), `OpenFile`
+reads the complete file into heap storage instead.
 
-- `Decoder.Value`: "The returned Value is only valid until the next call. It
-  points into a buffer this Decoder reuses" (stream.go:337-339).
-- `ForEachLine`: "The Value passed to fn is only valid for the duration of the
-  call: it points into a batch that is reused for the values after it"
-  (lines.go:32-34).
-- `ForEachLineReaderParallel` — same rule, "fn is called on the calling
-  goroutine, once per record, in input order", so the callback needs no
-  locking (lines_par.go:117-126).
+| Result | Lifetime requirement |
+|---|---|
+| `Value.String` | Independent of the input and document |
+| `Value.Raw` | Input alive and unmodified; mapping open if applicable |
+| `Value.StringNoCopy` | Same borrowed lifetime when it aliases; decoded copies are independent |
+| Built-in decoded strings, arrays, and boxed numbers | Backing allocations retained by the decoded results |
+| Cursor from package-level `Parse` or `Scan` | Input alive and unmodified |
+| Cursor from a `Parser` | Additionally, before the next call on that parser |
+| Cursor from `Decoder.Value` | Before the next decoder call |
+| Cursor from a line callback | During that callback |
+| Mapped document or input-backed result | Before `MappedFile.Close` |
 
-## Concurrency
+## Compatibility and concurrency
 
-Nothing in the package documents a shared `Doc` as safe: the `Doc` carries
-mutable decode state (`brAt`, `strbuf`, `scratch`, `savedErr`, `depth`,
-simdjson.go:130-223) and the parallel family exists precisely because workers
-need **private** headers. Where the code does share, it says so: parallel
-workers get "a private index header: shared slices, private wsW/wsX cache"
-(stream_parallel.go:120-124). Explicit statements in the source:
+[compat.go](../../compat.go) aliases `RawMessage`, `Marshaler`, `Unmarshaler`,
+and the public standard-library error types it can reuse.
+[token.go](../../token.go) aliases `Token` and `Delim`. `SyntaxError` is
+package-defined because its message must be constructible here. `Number` is
+a `Kind` constant; numbers requested through `Decoder.UseNumber` have type
+`encoding/json.Number`.
 
-- "A Parser is not safe for concurrent use" (simdjson.go:233).
-- An `Encoder` is "a stateful object owned by one goroutine for its whole
-  life" (stream.go:1093-1097).
-- `RegisterEncoder` must run before ANYTHING is encoded — "It must be called
-  before ANYTHING is encoded, which in practice means from an init function in
-  the package that owns the generated code" — and panics rather than being
-  partially applied if an encoder has already been compiled
-  (register.go:128-132, :153-158).
-
-The safe pattern for servers is one `Parser`/`Decoder`/`Encoder` per goroutine
-(simdjson.go:226-231), which is also the shape the concurrency benchmark
-measures (bench/parallel_curve_test.go; README "Under concurrency").
-
-## Copy, close and alias — the summary
-
-| result | lifetime | copy? |
-|---|---|---|
-| `Value.String` | none — always a fresh copy; safe past the document and past `MappedFile.Close` | clean strings: one `[]byte`→`string` copy; escaped strings: unquoted into fresh storage |
-| `Value.StringNoCopy` / `Value.Raw` | document input alive and unmodified; never past `MappedFile.Close` | never |
-| decoded strings (via `Decode` into structs/`any`) | owned by the document's `strbuf` (decodeStr, simdjson.go:842-861) | interned once |
-| `Value` cursors from a whole-document `Doc` | as long as the `Doc` | — |
-| `Value` from `Decoder.Value` / `ForEachLine*` | until the next call / end of callback | — |
-| `MappedFile.Bytes`, `Doc`, `Value.Raw`, `StringNoCopy` | until `Close` | — |
-| `Parser.Parse` results | until the next call on the same `Parser` | — |
+A `Parser`, `Decoder`, or `Encoder` belongs to one goroutine at a time. A
+shared `Doc` is not documented as safe for concurrent calls: navigation and
+decoding mutate its state. Internal parallel walkers use private `Doc` and
+index headers over shared read-only slices. Registration must precede the
+first encoder compilation; its synchronization and supported positions are
+specified in [marshal-and-codegen](marshal-and-codegen.md).

@@ -248,8 +248,12 @@ per-build, not per-run. When a change is expected to be worth less than that:
 - and read the disassembly, which is the only thing that explains *why*.
 
 A/B builds must be **interleaved** in one session and compared on the minimum,
-never across sessions. Run the machine quiet: wait for load average under 1,
-and run nothing else for the duration — a control measured before the
+never across sessions. Start each complete comparison attempt with one-minute
+load average under 1; do not wait again between its individual samples.
+Throughout the comparison, monitor unrelated CPU and I/O activity separately from the benchmark and its
+workers; record both total load and background activity. Benchmark-generated
+load is expected, especially for multicore cases. Run no unrelated repository
+work for the duration — a control measured before the
 interference certifies nothing after it (`docs/wrong.md` entries 21 and 23).
 
 **Never pipe a gate through `tail`** (or anything else) without `pipefail`:
@@ -315,8 +319,9 @@ It has now happened three rounds running — `bench-vs-test`, then `vet-v2` —
 and both times the target was `.PHONY`, documented in `docs/verification.md`,
 and named in neither `verify:` nor this file. If you add a target that checks
 something, add it to `verify` in the same commit, and prove it by planting a
-failure. `make test-huge` is the one deliberate exception: it allocates about
-16 GiB and is a prerequisite of nothing.
+failure. `make test-huge` is the one deliberate exception: explicit memory and
+time caps, and a prerequisite of nothing. Select its limits for the host using
+docs/verification.md; the default cap can be too small for boundary tests.
 
 The former `vet-vs` go-directive blocker cleared when `bench/go.mod` was tidied
 for go 1.26.5; the blocked period is recorded in `docs/verification.md`.
