@@ -39,28 +39,45 @@ import (
 // steps on without asking anything a second time.
 type decodeFn func(p unsafe.Pointer, d *Doc, i int) (int, error)
 
-var decoderCache sync.Map // reflect.Type -> decodeFn
+var decoderCache sync.Map // reflect.Type -> decodeFn, or *decWaiter while it compiles
+
+// decWaiter stands in the cache for a type whose decoder is being compiled, so a recursive type's
+// decoder can refer to itself before it exists. Calling it waits for that compile and runs its result,
+// as encWaiter does for encoders. The stub this replaced resolved itself from the cache on first use; a
+// call that came before the compile ended found the stub still there, resolved to itself, and recursed
+// until the stack overflowed (two goroutines decoding one recursive type for the first time at once).
+type decWaiter struct {
+	fn    decodeFn
+	ready chan struct{}
+}
+
+func (w *decWaiter) wait(p unsafe.Pointer, d *Doc, i int) (int, error) {
+	<-w.ready
+	return w.fn(p, d, i)
+}
 
 func decoderFor(t reflect.Type) decodeFn {
 	if f, ok := decoderCache.Load(t); ok {
-		return f.(decodeFn)
+		switch v := f.(type) {
+		case decodeFn:
+			return v
+		case *decWaiter:
+			return v.wait
+		}
 	}
-	// Stored before compiling so a recursive type — a tree whose children are
-	// the same type — terminates. The indirection is resolved on first use.
-	var self decodeFn
-	var once sync.Once
-	stub := decodeFn(func(p unsafe.Pointer, d *Doc, i int) (int, error) {
-		once.Do(func() {
-			if f, ok := decoderCache.Load(t); ok {
-				if g, ok := f.(decodeFn); ok {
-					self = g
-				}
-			}
-		})
-		return self(p, d, i)
-	})
-	decoderCache.Store(t, stub)
+	w := &decWaiter{ready: make(chan struct{})}
+	if prev, loaded := decoderCache.LoadOrStore(t, w); loaded {
+		// Another goroutine compiles it; use what it publishes.
+		switch v := prev.(type) {
+		case decodeFn:
+			return v
+		case *decWaiter:
+			return v.wait
+		}
+	}
 	f := compile(t)
+	w.fn = f
+	close(w.ready)
 	decoderCache.Store(t, f)
 	return f
 }
